@@ -406,8 +406,7 @@ to `oauth`; `/oauth/consent` is the SPA consent page, which POSTs to
 `/oauth/consent-action` with the member's ID token. `/oauth/authorize` binds
 each request to the browser with an HttpOnly `__session` cookie, and
 consent-action refuses any other browser (403 `reason: browser`). The
-`oauthConsent` callable is a retired stub that approves nothing; it stays
-exported only so a deploy does not try to delete it. Discovery is on
+earlier `oauthConsent` callable is gone (#320). Discovery is on
 (`DISCOVERY_ENABLED` in `functions/oauth/config.js`); setting it to `false`
 returns the three metadata paths to JSON 404 and drops `resource_metadata`
 from the 401 without touching issued grants.

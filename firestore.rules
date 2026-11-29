@@ -281,7 +281,7 @@ service cloud.firestore {
     }
 
     // MCP OAuth authorization server state (#263): written and read only by
-    // the `oauth` and `oauthConsent` functions through the Admin SDK. Codes
+    // the `oauth` function through the Admin SDK. Codes
     // and tokens are stored as SHA-256 hashes. Never open these to clients.
     match /oauthClients/{clientId} {
       allow read, write: if false;

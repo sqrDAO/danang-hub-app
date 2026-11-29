@@ -3018,12 +3018,3 @@ exports.oauth = onRequest(
     {cors: false, timeoutSeconds: 30, maxInstances: 10},
     (req, res) => require("./oauth/http")
         .createOauthHandler(db, {consent: oauthConsentDeps})(req, res));
-// Retired: consent moved to /oauth/consent-action above, because a callable
-// on cloudfunctions.net never sees the app-domain browser-binding cookie.
-// The export stays so the deploy does not try to delete a live function
-// (non-interactive deploys refuse that); it approves nothing. Remove it after
-// `firebase functions:delete oauthConsent --region us-central1`.
-exports.oauthConsent = onCall(() => {
-  throw new HttpsError("failed-precondition",
-      "Reload the consent page and try again.");
-});
