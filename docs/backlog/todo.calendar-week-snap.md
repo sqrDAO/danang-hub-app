@@ -28,8 +28,11 @@ previous week on screen while the next one loads, without offering stale cells.
 - `npm run build` → succeeds.
 - `npm run dev:skipauth` → open Book Now, click Next, Next, Prev, Today: no
   `.calendar-skeleton` appears and the calendar height stays constant.
-- `npm run dev:skipauth` with a 4 s delay on the bookings fetch → click Next
-  twice, Tab to a cell, press Enter: the cell cannot be focused, no selection.
+- Temporarily add `await new Promise(r => setTimeout(r, 4000))` as the first
+  line of `getAmenityBookingRanges` in `src/services/functions.js` (before the
+  `LOCAL_DEV_MODE` return; throttling does nothing on local fixtures), then
+  `npm run dev:skipauth` → open Book Now, click Next twice, Tab to a cell,
+  press Enter: the cell cannot be focused, no selection. Revert the delay.
 - admin Assign modal → switch amenity: skeleton shows, no other amenity's bookings.
 - regression: admin Assign booking calendar loads and selects a range as before.
 

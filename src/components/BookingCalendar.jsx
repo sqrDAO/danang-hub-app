@@ -501,6 +501,8 @@ const BookingCalendar = ({
     // Keep the last week on screen while the next one loads instead of
     // swapping the whole calendar for a skeleton (the modal height jumped).
     // Same amenity only: another amenity's bookings would mislead, even dimmed.
+    // Keep it inline: React Query re-runs it only when the function changes,
+    // and it reads this render's amenity. useCallback would reuse a stale one.
     placeholderData: (previous, previousQuery) =>
       (previousQuery?.queryKey[2] === amenity?.id ? previous : undefined),
     refetchOnWindowFocus: false,
