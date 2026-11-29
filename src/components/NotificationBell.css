@@ -23,15 +23,17 @@
 
 /* Top-layer popover: placed under the bell from --popover-* (useAnchoredPopover) */
 .notification-panel {
+  --notification-panel-width: min(360px, calc(100vw - 2rem));
   position: fixed;
   inset: auto;
   top: calc(var(--popover-top, 0px) + 0.5rem);
-  left: var(--popover-anchor-right, 0px);
+  /* right edge under the bell, pushed right when the bell is too far left to keep a 0.75rem margin */
+  left: max(var(--popover-anchor-right, 0px), var(--notification-panel-width) + 0.75rem);
   translate: -100% 0;
   margin: 0;
   padding: 0;
   color: inherit;
-  width: min(360px, calc(100vw - 2rem));
+  width: var(--notification-panel-width);
   max-height: min(420px, calc(100vh - 7rem));
   max-height: min(420px, calc(100dvh - 7rem));
   overflow-x: hidden;
