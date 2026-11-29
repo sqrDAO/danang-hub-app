@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { getAmenityBookingRanges } from '../services/functions'
 import { getDefaultAvailability, getDayAvailability } from '../services/amenities'
@@ -55,7 +55,7 @@ const TIME_ROW_SIZES = {
   'hour-guide': 'var(--calendar-guide-row-height)',
 }
 
-const TimeCell = ({ cell, onSelect, gridStyle }) => {
+const TimeCell = ({ cell, onSelect, gridStyle, disabled }) => {
   const clickable = CLICKABLE_CELL_STATUSES.has(cell.status)
 
   return (
@@ -64,7 +64,7 @@ const TimeCell = ({ cell, onSelect, gridStyle }) => {
       className={`time-slot ${cell.status}`}
       style={gridStyle}
       onClick={clickable ? () => onSelect(cell.nextRange) : undefined}
-      disabled={!clickable}
+      disabled={disabled || !clickable}
       title={cell.title}
       aria-label={cell.title}
     >
@@ -378,7 +378,7 @@ const CalendarGrid = ({
   timeLayout,
   onSelect,
 }) => (
-  <div className={getCalendarGridClassName(mobileMode, disabled)} style={gridStyle}>
+  <div className={getCalendarGridClassName(mobileMode, disabled)} style={gridStyle} aria-busy={disabled}>
     {!mobileMode && (
       <div className="calendar-date-headers">
         {dateSlots.map(({ date, dayAvailable, closureLabel }) => (
@@ -420,6 +420,7 @@ const CalendarGrid = ({
             key={`${date.toISOString()}-${cell.startMs}`}
             cell={cell}
             onSelect={onSelect}
+            disabled={disabled}
             gridStyle={{ gridColumn: dateIndex + 2, gridRow: timeLayout.cellRows[cellIndex] }}
           />
         ))
@@ -499,7 +500,9 @@ const BookingCalendar = ({
     enabled: !!amenity?.id,
     // Keep the last week on screen while the next one loads instead of
     // swapping the whole calendar for a skeleton (the modal height jumped).
-    placeholderData: keepPreviousData,
+    // Same amenity only: another amenity's bookings would mislead, even dimmed.
+    placeholderData: (previous, previousQuery) =>
+      (previousQuery?.queryKey[2] === amenity?.id ? previous : undefined),
     refetchOnWindowFocus: false,
     retry: 1,
   })
@@ -569,7 +572,7 @@ const BookingCalendar = ({
   }, [allBookings, amenity, displayDates, selectedEndTime, selectedStartTime, t, timeCells])
 
   const handleCellSelect = (nextRange) => {
-    if (disabled || !nextRange) return
+    if (disabled || isPlaceholderData || !nextRange) return
     onRangeChange?.({
       startTime: nextRange.startMs === null ? null : new Date(nextRange.startMs),
       endTime: nextRange.endMs === null ? null : new Date(nextRange.endMs),
