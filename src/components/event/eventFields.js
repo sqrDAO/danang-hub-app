@@ -132,6 +132,35 @@ export const getVenuePayload = (formData, linkAmenity) => ({
   amenityNote: linkAmenity ? formData.get('amenityNote') || '' : ''
 })
 
+const MINUTES_PER_DAY = 24 * 60
+
+// "18:30" -> 1110, or null.
+const toDayMinutes = (time) => {
+  const match = /^(\d{2}):(\d{2})/.exec(time || '')
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null
+}
+
+// The end time input value `duration` minutes after `startTime`. Past midnight
+// it wraps to the early hours, which the form then rejects as before the start.
+export const getEndTimeValue = (startTime, duration) => {
+  const minutes = (toDayMinutes(startTime) + duration) % MINUTES_PER_DAY
+  const pad = (value) => String(value).padStart(2, '0')
+  return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`
+}
+
+// The form's time row (date, startTime, endTime) as the hub-time start string
+// parseHubDateTime takes, and the length in minutes (null until both times are set).
+export const readEventTime = (formData) => {
+  const date = formData.get('date')
+  const startTime = formData.get('startTime')
+  const start = toDayMinutes(startTime)
+  const end = toDayMinutes(formData.get('endTime'))
+  return {
+    start: date && start !== null ? `${date}T${startTime}` : '',
+    duration: start !== null && end !== null ? end - start : null
+  }
+}
+
 // Every field the shared form edits, read the same way for both roles. Cleared
 // optional fields are '' so an edit actually clears them.
 export const getEventFormPayload = (formData, eventDate, linkAmenity) => ({
@@ -139,7 +168,7 @@ export const getEventFormPayload = (formData, eventDate, linkAmenity) => ({
   description: formData.get('description'),
   date: eventDate.toISOString(),
   capacity: clampCapacity(formData.get('capacity')),
-  duration: parseInt(formData.get('duration'), 10) || 60,
+  duration: readEventTime(formData).duration || 60,
   hostingProjects: formData.get('hostingProjects')?.trim() || '',
   eventLink: formData.get('eventLink')?.trim() || '',
   ...getVenuePayload(formData, linkAmenity)

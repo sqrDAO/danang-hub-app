@@ -10,7 +10,7 @@ import EventDetailModal from '../../components/event/EventDetailModal'
 import EventRegistrantsModal from '../../components/event/EventRegistrantsModal'
 import EventCard from '../../components/event/EventCard'
 import EventFormModal from '../../components/event/EventFormModal'
-import { getEventVenueId, getEventFormPayload, getUnfamiliarLinkHost } from '../../components/event/eventFields'
+import { getEventVenueId, getEventFormPayload, readEventTime, getUnfamiliarLinkHost } from '../../components/event/eventFields'
 import { useEventHallCheck } from '../../components/event/useEventHallCheck'
 import {
   getEvents,
@@ -409,8 +409,8 @@ const AdminEvents = () => {
   const bannerInputRef = useRef(null)
   const { allEvents, pendingEvents, members, membersLoading, membersError, amenities, isLoading } = useAdminEventsData()
   const {
-    linkAmenity, eventDuration, dateError,
-    checkEventHall, setEventHallRequest, changeEventDuration, resetEventHallCheck
+    linkAmenity, dateError,
+    checkEventHall, setEventHallRequest, changeEventTime, fillEventTime, resetEventHallCheck
   } = useEventHallCheck(t, amenities)
 
   const resetForm = () => {
@@ -493,7 +493,7 @@ const AdminEvents = () => {
     if (isSubmitting) return
     setIsSubmitting(true)
     const formData = new FormData(e.target)
-    const eventDate = parseHubDateTime(formData.get('date'))
+    const eventDate = parseHubDateTime(readEventTime(formData).start)
 
     if (!checkEventHall(e.target)) {
       setIsSubmitting(false)
@@ -609,8 +609,8 @@ const AdminEvents = () => {
           members={members}
           isAdmin
           dateError={dateError}
-          eventDuration={eventDuration}
-          changeEventDuration={changeEventDuration}
+          changeEventTime={changeEventTime}
+          fillEventTime={fillEventTime}
           checkEventHall={checkEventHall}
           bannerInputRef={bannerInputRef}
           isSubmitting={isSubmitting}

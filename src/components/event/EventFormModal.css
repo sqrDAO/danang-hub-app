@@ -140,3 +140,29 @@
   border-radius: var(--border-radius);
   border: 1px solid var(--form-section-border);
 }
+
+/* Event time: one date, then start – end on that day */
+.event-time-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr auto 1fr;
+  align-items: center;
+  gap: var(--spacing-sm);
+}
+
+.event-time-row .form-field {
+  min-width: 0;
+}
+
+.event-time-dash {
+  color: var(--text-secondary);
+}
+
+@media (max-width: 480px) {
+  .event-time-row {
+    grid-template-columns: 1fr auto 1fr;
+  }
+
+  .event-time-date {
+    grid-column: 1 / -1;
+  }
+}

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { getWhenText, EVENT_VIEWS, getVisibleFields, isWebLink, hasEventPage, getUnfamiliarLinkHost, getEventVenueId, getVenuePayload, getEventFormPayload, getImportedFormValues } from '../src/components/event/eventFields.js'
+import { getWhenText, EVENT_VIEWS, getVisibleFields, isWebLink, hasEventPage, getUnfamiliarLinkHost, getEventVenueId, getVenuePayload, getEventFormPayload, getImportedFormValues, readEventTime, getEndTimeValue } from '../src/components/event/eventFields.js'
 
 test('admin view shows every field, restricted ones included', () => {
   const fields = getVisibleFields('admin')
@@ -55,7 +55,7 @@ test('getVenuePayload clears both venue fields when unticked', () => {
 })
 
 test('getEventFormPayload clears optional fields and clamps capacity', () => {
-  const form = new Map([['title', 'T'], ['description', 'D'], ['capacity', '999'], ['duration', ''], ['hostingProjects', '  '], ['eventLink', '']])
+  const form = new Map([['title', 'T'], ['description', 'D'], ['capacity', '999'], ['hostingProjects', '  '], ['eventLink', '']])
   const payload = getEventFormPayload(form, new Date('2026-11-01T11:00:00.000Z'), false)
   assert.equal(payload.capacity, 50)
   assert.equal(payload.duration, 60)
@@ -175,4 +175,28 @@ test('event ranges localize both times and retain the Hub calendar date', () => 
   assert.equal(getWhenText(event), '20/11/2026 · 6:00 PM – 7:30 PM')
   assert.equal(getWhenText(event, 'vi-VN'), '20/11/2026 · 18:00 – 19:30')
   assert.equal(getWhenText({ date: event.date }, 'vi-VN'), '20/11/2026 · 18:00')
+})
+
+test('readEventTime joins the time row into a hub start and a length', () => {
+  const row = new Map([['date', '2026-12-01'], ['startTime', '18:30'], ['endTime', '21:00']])
+  assert.deepEqual(readEventTime(row), { start: '2026-12-01T18:30', duration: 150 })
+})
+
+test('readEventTime gives a negative length for an end before the start', () => {
+  const row = new Map([['date', '2026-12-01'], ['startTime', '19:00'], ['endTime', '18:00']])
+  assert.equal(readEventTime(row).duration, -60)
+})
+
+test('readEventTime has no start or length until the inputs are filled', () => {
+  assert.deepEqual(readEventTime(new Map([['startTime', '18:30']])), { start: '', duration: null })
+})
+
+test('getEventFormPayload stores the time row length', () => {
+  const form = new Map([['title', 'T'], ['startTime', '18:30'], ['endTime', '20:15']])
+  assert.equal(getEventFormPayload(form, new Date('2026-11-01T11:30:00.000Z'), false).duration, 105)
+})
+
+test('getEndTimeValue adds the length and wraps past midnight', () => {
+  assert.equal(getEndTimeValue('18:30', 90), '20:00')
+  assert.equal(getEndTimeValue('23:30', 60), '00:30')
 })

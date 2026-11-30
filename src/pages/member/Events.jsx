@@ -10,7 +10,7 @@ import Avatar from '../../components/Avatar'
 import EventDetailModal from '../../components/event/EventDetailModal'
 import EventCard from '../../components/event/EventCard'
 import EventFormModal from '../../components/event/EventFormModal'
-import { getEventVenueId, getEventFormPayload, hasEventPage } from '../../components/event/eventFields'
+import { getEventVenueId, getEventFormPayload, readEventTime, hasEventPage } from '../../components/event/eventFields'
 import { useEventHallCheck } from '../../components/event/useEventHallCheck'
 import {
   getEvent,
@@ -809,7 +809,7 @@ const submitMemberEventForm = async ({
     const bannerUrl = await uploadMemberEventBanner(
       bannerInputRef.current?.files?.[0], event?.bannerUrl, t
     )
-    const eventDate = parseHubDateTime(formData.get('date'))
+    const eventDate = parseHubDateTime(readEventTime(formData).start)
     if (event) {
       editMutation.mutate({
         eventId: event.id,
@@ -831,8 +831,8 @@ const useMemberEventModal = ({ t, currentUser, userProfile, amenities }) => {
   const [hasAcceptedGuidelines, setHasAcceptedGuidelines] = useState(false)
   const [prefillAmenityId, setPrefillAmenityId] = useState(null)
   const {
-    linkAmenity, eventDuration, dateError,
-    checkEventHall, setEventHallRequest, changeEventDuration, resetEventHallCheck
+    linkAmenity, dateError,
+    checkEventHall, setEventHallRequest, changeEventTime, fillEventTime, resetEventHallCheck
   } = useEventHallCheck(t, amenities)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const bannerInputRef = useRef(null)
@@ -896,8 +896,8 @@ const useMemberEventModal = ({ t, currentUser, userProfile, amenities }) => {
 
   return {
     isModalOpen, editingEvent, hasAcceptedGuidelines, linkAmenity, prefillAmenityId,
-    dateError, eventDuration, isSubmitting, setHasAcceptedGuidelines, setEventHallRequest,
-    changeEventDuration, checkEventHall, resetEventModal, handleSubmit,
+    dateError, isSubmitting, setHasAcceptedGuidelines, setEventHallRequest,
+    changeEventTime, fillEventTime, checkEventHall, resetEventModal, handleSubmit,
     handleOpenCreateModal, openCreateForAmenity, handleEditMyEvent, bannerInputRef,
     deleteMutation
   }
@@ -1014,8 +1014,8 @@ const MemberEvents = () => {
 
   const {
     isModalOpen, editingEvent, hasAcceptedGuidelines, linkAmenity, prefillAmenityId,
-    dateError, eventDuration, isSubmitting, setHasAcceptedGuidelines,
-    setEventHallRequest, changeEventDuration, checkEventHall, resetEventModal, handleSubmit,
+    dateError, isSubmitting, setHasAcceptedGuidelines,
+    setEventHallRequest, changeEventTime, fillEventTime, checkEventHall, resetEventModal, handleSubmit,
     handleOpenCreateModal, openCreateForAmenity, handleEditMyEvent, bannerInputRef,
     deleteMutation
   } = useMemberEventModal({ t, currentUser, userProfile, amenities })
@@ -1129,8 +1129,8 @@ const MemberEvents = () => {
           prefillAmenityId={prefillAmenityId}
           amenities={amenities}
           dateError={dateError}
-          eventDuration={eventDuration}
-          changeEventDuration={changeEventDuration}
+          changeEventTime={changeEventTime}
+          fillEventTime={fillEventTime}
           checkEventHall={checkEventHall}
           bannerInputRef={bannerInputRef}
           isSubmitting={isSubmitting}
