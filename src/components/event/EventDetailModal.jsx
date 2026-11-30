@@ -8,6 +8,7 @@ import {
   getAmenityName,
   isWebLink,
   getUnfamiliarLinkHost,
+  getDurationLabel,
   getEventVenueId
 } from './eventFields'
 import OrganizerName from './OrganizerName'
@@ -60,7 +61,7 @@ const EventFacts = ({ event, fields, onShowHost, onShowRegistrants, t }) => {
         <Fact
           label={t('eventDetails.when')}
           value={event.date ? getWhenText(event, appLocale(i18n.language)) : null}
-          sub={event.duration ? t('eventDetails.durationValue', { minutes: event.duration }) : null}
+          sub={event.duration ? getDurationLabel(event.duration, t) : null}
         />
       )}
       <HostFact event={event} fields={fields} onShowHost={onShowHost} t={t} />

@@ -5,16 +5,19 @@ import { showToast } from '../../utils/toast'
 import { getImportedFormValues } from './eventFields'
 import { getEventImportErrorKey } from '../../utils/eventImportErrors'
 
-// The event form is uncontrolled (inputs keep their own values), so an import
-// writes straight to the inputs. Duration is the one controlled field: it goes
-// through changeEventDuration last, which also re-runs the Event Hall check
-// against the date just filled in. Empty draft values are skipped, so an import
-// never clears what the user already typed.
-const fillEventForm = (form, values, changeEventDuration) => {
-  for (const name of ['title', 'description', 'date', 'eventLink']) {
+// Most of the event form is uncontrolled (inputs keep their own values), so an
+// import writes straight to those inputs. Start and duration are controlled:
+// they go through changeEventTime in one call, which also re-runs the Event
+// Hall check. Empty draft values are skipped, so an import never clears what
+// the user already typed.
+const fillEventForm = (form, values, changeEventTime) => {
+  for (const name of ['title', 'description', 'eventLink']) {
     if (values[name]) form.elements[name].value = values[name]
   }
-  changeEventDuration(values.duration ?? form.elements.duration.value, form)
+  const changes = {}
+  if (values.date) changes.start = values.date
+  if (values.duration) changes.duration = values.duration
+  changeEventTime(changes, form)
 }
 
 // Puts the event's cover into the banner file input, as if it had been picked
@@ -36,7 +39,7 @@ const importBanner = async (form, imageUrl) => {
 
 // Pre-fills the create form from a supported event link. It has no `name`, so the pasted
 // link is never part of the submitted event.
-const EventImportField = ({ changeEventDuration, t }) => {
+const EventImportField = ({ changeEventTime, t }) => {
   const [url, setUrl] = useState('')
   const [isImporting, setIsImporting] = useState(false)
 
@@ -46,9 +49,9 @@ const EventImportField = ({ changeEventDuration, t }) => {
     try {
       const draft = await importEventFromUrl(url.trim())
       // Closing the modal removes the form. A late import must not touch it:
-      // the duration lives on the page and would carry into the next new event.
+      // the start and duration live on the page and would carry into the next new event.
       if (!form.isConnected) return
-      fillEventForm(form, getImportedFormValues(draft), changeEventDuration)
+      fillEventForm(form, getImportedFormValues(draft), changeEventTime)
       const hasBanner = await importBanner(form, draft.image)
       if (!form.isConnected) return
       if (hasBanner) showToast(t('toast.eventImported'), 'success')

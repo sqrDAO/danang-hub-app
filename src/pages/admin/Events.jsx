@@ -26,7 +26,7 @@ import { reviewEvent } from '../../services/functions'
 import { uploadEventBanner } from '../../services/storage'
 import { showToast } from '../../utils/toast'
 import { isPendingFor } from '../../utils/mutationTarget'
-import { parseHubDateTime } from '../../utils/timezone'
+import { parseHubDateTime, toDatetimeLocalHub } from '../../utils/timezone'
 import './Events.css'
 import '../member/Profile.css'
 import { formatPhone, phoneHref } from '../../utils/phone'
@@ -409,8 +409,8 @@ const AdminEvents = () => {
   const bannerInputRef = useRef(null)
   const { allEvents, pendingEvents, members, membersLoading, membersError, amenities, isLoading } = useAdminEventsData()
   const {
-    linkAmenity, eventDuration, dateError,
-    checkEventHall, setEventHallRequest, changeEventDuration, resetEventHallCheck
+    linkAmenity, eventStart, eventDuration, dateError,
+    checkEventHall, setEventHallRequest, changeEventTime, resetEventHallCheck
   } = useEventHallCheck(t, amenities)
 
   const resetForm = () => {
@@ -441,7 +441,7 @@ const AdminEvents = () => {
   const handleEdit = (event) => {
     setIsCreateMode(false)
     setSelectedEvent(event)
-    resetEventHallCheck(Boolean(getEventVenueId(event)), event.duration || 60)
+    resetEventHallCheck(Boolean(getEventVenueId(event)), event.duration || 60, toDatetimeLocalHub(event.date))
     setIsModalOpen(true)
   }
 
@@ -609,8 +609,9 @@ const AdminEvents = () => {
           members={members}
           isAdmin
           dateError={dateError}
+          eventStart={eventStart}
           eventDuration={eventDuration}
-          changeEventDuration={changeEventDuration}
+          changeEventTime={changeEventTime}
           checkEventHall={checkEventHall}
           bannerInputRef={bannerInputRef}
           isSubmitting={isSubmitting}

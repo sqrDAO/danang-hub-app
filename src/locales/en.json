@@ -641,9 +641,13 @@
     "loadFailed": "Could not load the members list",
     "loadFailedHint": "Reload the page to try again."
   },
+  "eventDuration": {
+    "minutes": "{{minutes}} min",
+    "hours": "{{hours}} h",
+    "hoursMinutes": "{{hours}} h {{minutes}} min"
+  },
   "eventDetails": {
     "when": "Date & time",
-    "durationValue": "{{minutes}} minutes",
     "organizer": "Organizer",
     "hostedBy": "Hosted by",
     "organizedBy": "Organized by",
@@ -713,8 +717,8 @@
       "bannerUploadLabel": "Choose banner image (required)",
       "bannerUploadReplaceLabel": "Choose a replacement banner image (optional)",
       "bannerHint": "Required. JPG, PNG or WebP. Max 5MB.",
-      "dateTimeLabel": "Date & Time *",
-      "durationLabel": "Duration (minutes) *",
+      "startLabel": "Start *",
+      "endLabel": "End *",
       "durationPlaceholder": "e.g., 60",
       "capacityLabel": "Capacity *",
       "capacityHint": "Maximum capacity is {{max}} people for event requests (Main Hall)",

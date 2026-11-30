@@ -639,9 +639,13 @@
     "loadFailed": "Không tải được danh sách thành viên",
     "loadFailedHint": "Tải lại trang để thử lại."
   },
+  "eventDuration": {
+    "minutes": "{{minutes}} phút",
+    "hours": "{{hours}} giờ",
+    "hoursMinutes": "{{hours}} giờ {{minutes}} phút"
+  },
   "eventDetails": {
     "when": "Thời gian",
-    "durationValue": "{{minutes}} phút",
     "organizer": "Người tổ chức",
     "hostedBy": "Đơn vị tổ chức",
     "organizedBy": "Tổ chức bởi",
@@ -711,8 +715,8 @@
       "bannerUploadLabel": "Chọn hình banner (bắt buộc)",
       "bannerUploadReplaceLabel": "Chọn hình banner thay thế (tuỳ chọn)",
       "bannerHint": "Bắt buộc. JPG, PNG hoặc WebP. Tối đa 5MB.",
-      "dateTimeLabel": "Ngày & giờ *",
-      "durationLabel": "Thời lượng (phút) *",
+      "startLabel": "Bắt đầu *",
+      "endLabel": "Kết thúc *",
       "durationPlaceholder": "vd: 60",
       "capacityLabel": "Sức chứa *",
       "capacityHint": "Sức chứa tối đa {{max}} người cho yêu cầu sự kiện (Main Hall)",

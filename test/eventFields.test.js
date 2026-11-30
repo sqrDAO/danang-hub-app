@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { getWhenText, EVENT_VIEWS, getVisibleFields, isWebLink, hasEventPage, getUnfamiliarLinkHost, getEventVenueId, getVenuePayload, getEventFormPayload, getImportedFormValues } from '../src/components/event/eventFields.js'
+import { getWhenText, EVENT_VIEWS, getVisibleFields, isWebLink, hasEventPage, getUnfamiliarLinkHost, getEventVenueId, getVenuePayload, getEventFormPayload, getImportedFormValues, getEndTimeOptions, getDurationLabel } from '../src/components/event/eventFields.js'
 
 test('admin view shows every field, restricted ones included', () => {
   const fields = getVisibleFields('admin')
@@ -175,4 +175,42 @@ test('event ranges localize both times and retain the Hub calendar date', () => 
   assert.equal(getWhenText(event), '20/11/2026 · 6:00 PM – 7:30 PM')
   assert.equal(getWhenText(event, 'vi-VN'), '20/11/2026 · 18:00 – 19:30')
   assert.equal(getWhenText({ date: event.date }, 'vi-VN'), '20/11/2026 · 18:00')
+})
+
+test('getEndTimeOptions steps 15 minutes from the start and stops before midnight', () => {
+  const options = getEndTimeOptions('2026-12-01T18:30', 60, 'vi-VN')
+  assert.deepEqual(options[0], { value: 15, endTime: '18:45' })
+  assert.deepEqual(options.find(option => option.value === 150), { value: 150, endTime: '21:00' })
+  assert.deepEqual(options.at(-1), { value: 315, endTime: '23:45' })
+})
+
+test('getEndTimeOptions lists durations only, up to 12 h, without a start', () => {
+  const options = getEndTimeOptions('', 60)
+  assert.deepEqual(options[0], { value: 15, endTime: null })
+  assert.equal(options.at(-1).value, 720)
+  assert.ok(options.every(option => option.endTime === null))
+})
+
+test('getEndTimeOptions keeps an off-grid current duration in order', () => {
+  const values = getEndTimeOptions('2026-12-01T18:00', 100).map(option => option.value)
+  assert.deepEqual(values.slice(5, 8), [90, 100, 105])
+})
+
+test('getEndTimeOptions labels a kept duration past midnight without a time', () => {
+  const options = getEndTimeOptions('2026-12-01T23:00', 120, 'vi-VN')
+  assert.deepEqual(options.map(option => option.value), [15, 30, 45, 120])
+  assert.equal(options[2].endTime, '23:45')
+  assert.deepEqual(options.at(-1), { value: 120, endTime: null })
+})
+
+test('getEndTimeOptions formats end times for the app language', () => {
+  const [first] = getEndTimeOptions('2026-12-01T18:30', 60, 'en-US')
+  assert.match(first.endTime, /^6:45\sPM$/)
+})
+
+test('getDurationLabel splits hours and minutes', () => {
+  const t = (key, params) => ({ key, params })
+  assert.deepEqual(getDurationLabel(45, t), { key: 'eventDuration.minutes', params: { minutes: 45 } })
+  assert.deepEqual(getDurationLabel(120, t), { key: 'eventDuration.hours', params: { hours: 2 } })
+  assert.deepEqual(getDurationLabel(150, t), { key: 'eventDuration.hoursMinutes', params: { hours: 2, minutes: 30 } })
 })

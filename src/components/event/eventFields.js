@@ -1,4 +1,4 @@
-import { formatEventDate, formatEventTime, toDatetimeLocalHub } from '../../utils/timezone.js'
+import { formatEventDate, formatEventTime, parseHubDateTime, toDatetimeLocalHub } from '../../utils/timezone.js'
 import { isEventSpaceAmenity } from '../../utils/bookingDeepLink.js'
 
 // Which event fields each viewer sees. A card and its detail modal show every
@@ -155,6 +155,45 @@ export const getImportedFormValues = (draft) => ({
   duration: draft.duration ?? null,
   eventLink: draft.eventLink || ''
 })
+
+const MINUTES_PER_DAY = 24 * 60
+const END_STEP_MINUTES = 15
+const UNSTARTED_MAX_MINUTES = 12 * 60
+
+// Minutes past midnight of a datetime-local value ("2026-12-01T18:30"), or null.
+const getStartMinutes = (startValue) => {
+  const match = /T(\d{2}):(\d{2})/.exec(startValue || '')
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null
+}
+
+// The event form's End choices. `value` is the duration in minutes; `endTime`
+// is the hub time it ends at, formatted like other event times, or null with
+// no start or past midnight.
+// The current duration is always listed: a <select> whose value matches no
+// option silently shows the first one, and saving would change the event.
+export const getEndTimeOptions = (startValue, currentDuration, locale = 'en-US') => {
+  const start = getStartMinutes(startValue)
+  const startMs = start === null ? null : parseHubDateTime(startValue).getTime()
+  const maxDuration = start === null ? UNSTARTED_MAX_MINUTES : MINUTES_PER_DAY - 1 - start
+  const durations = new Set([currentDuration])
+  for (let duration = END_STEP_MINUTES; duration <= maxDuration; duration += END_STEP_MINUTES) {
+    durations.add(duration)
+  }
+  return [...durations].sort((a, b) => a - b).map(duration => {
+    const end = start === null ? MINUTES_PER_DAY : start + duration
+    const endTime = end < MINUTES_PER_DAY ? formatEventTime(new Date(startMs + duration * 60 * 1000), locale) : null
+    return { value: duration, endTime }
+  })
+}
+
+// A duration in words: 45 -> "45 min", 120 -> "2 h", 150 -> "2 h 30 min".
+export const getDurationLabel = (totalMinutes, t) => {
+  const hours = Math.floor(totalMinutes / 60)
+  const minutes = totalMinutes % 60
+  if (!hours) return t('eventDuration.minutes', { minutes })
+  if (!minutes) return t('eventDuration.hours', { hours })
+  return t('eventDuration.hoursMinutes', { hours, minutes })
+}
 
 export const getEventSpaces = (amenities) =>
   amenities.filter(amenity => amenity.isAvailable !== false && isEventSpaceAmenity(amenity))
