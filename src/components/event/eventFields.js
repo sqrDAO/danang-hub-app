@@ -1,5 +1,6 @@
 import { formatEventDate, formatEventTime, toDatetimeLocalHub } from '../../utils/timezone.js'
 import { isEventSpaceAmenity } from '../../utils/bookingDeepLink.js'
+import { getEventSpaceHoursWarning } from '../../utils/eventSpaceHours.js'
 
 // Which event fields each viewer sees. A card and its detail modal show every
 // field except `hide`, so a card never shows what its modal hides. The page's
@@ -118,6 +119,15 @@ export const openEventLink = (url) => {
 // An event's venue. Older events may also carry `linkedAmenityId`; they are
 // decorative only, so it is deliberately ignored.
 export const getEventVenueId = (event) => event?.requestedAmenityId || ''
+
+// Whether an event asking for a Hub venue falls outside that venue's usual
+// hours, so the admin knows to agree the time with the organizer.
+export const isOutsideHallHours = (event, amenities) => {
+  const venueId = getEventVenueId(event)
+  if (!venueId || !event.date) return false
+  const amenity = amenities.find(candidate => candidate.id === venueId)
+  return Boolean(getEventSpaceHoursWarning(toDatetimeLocalHub(event.date), event.duration || 60, amenity))
+}
 
 export const MAX_EVENT_CAPACITY = 50
 

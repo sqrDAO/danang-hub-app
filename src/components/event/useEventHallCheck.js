@@ -1,6 +1,12 @@
 import { useRef, useState } from 'react'
-import { validateEventSpaceTime } from '../../utils/eventSpaceHours'
+import { useTranslation } from 'react-i18next'
+import { appLocale } from '../../utils/appLocale'
+import { getEventSpaceError, getEventSpaceHoursWarning } from '../../utils/eventSpaceHours'
 import { getEndTimeValue, readEventTime } from './eventFields'
+
+// A whole hour in the app language's time format: 18 -> "6:00 PM" / "18:00".
+const formatHour = (hour, locale) =>
+  new Date(Date.UTC(2000, 0, 1, hour)).toLocaleTimeString(locale, { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' })
 
 // editOwnEvent (functions/eventLifecycle.js) rejects anything shorter, so a
 // shorter event could be created but never edited by its organizer.
@@ -11,23 +17,31 @@ const getTimeError = ({ start, duration }, linked, amenity) => {
   if (duration !== null && duration < MIN_EVENT_MINUTES) {
     return { key: 'memberEvents.modal.minDurationError', params: { minutes: MIN_EVENT_MINUTES } }
   }
-  return linked ? validateEventSpaceTime(start, duration ?? 60, amenity) : null
+  return linked ? getEventSpaceError(start, duration ?? 60, amenity) : null
 }
 
-// The "uses a Hub space" checkbox, the event's time row, and the time errors,
-// shared by the member and admin event forms so both re-check the same way.
+// The "uses a Hub space" checkbox, the event's time row, the time errors (block
+// submit) and the Event Hall hours warning (doesn't), shared by the member and
+// admin event forms so both re-check the same way.
 export const useEventHallCheck = (t, amenities) => {
+  const { i18n } = useTranslation()
   const [linkAmenity, setLinkAmenity] = useState(false)
   // The last valid start-to-end gap in minutes, so moving the start moves the end.
   const durationRef = useRef(60)
   const [dateError, setDateError] = useState(null)
+  const [dateWarning, setDateWarning] = useState(null)
 
   // Reads the times and selected venue from the form. `linked` is passed
   // explicitly on change, before the state update lands.
   const checkEventHall = (form, { linked = linkAmenity } = {}) => {
     const amenity = amenities.find(candidate => candidate.id === form.elements.amenityId?.value)
-    const error = getTimeError(readEventTime(new FormData(form)), linked, amenity)
+    const time = readEventTime(new FormData(form))
+    const error = getTimeError(time, linked, amenity)
+    // A closed day or a bad end makes the hours moot, so the warning shows only without an error.
+    const warning = linked && !error ? getEventSpaceHoursWarning(time.start, time.duration ?? 60, amenity) : null
     setDateError(error ? t(error.key, error.params) : null)
+    const locale = appLocale(i18n.language)
+    setDateWarning(warning ? t(warning.key, { start: formatHour(warning.params.start, locale), end: formatHour(warning.params.end, locale) }) : null)
     return !error
   }
 
@@ -58,10 +72,11 @@ export const useEventHallCheck = (t, amenities) => {
     setLinkAmenity(linked)
     durationRef.current = duration
     setDateError(null)
+    setDateWarning(null)
   }
 
   return {
-    linkAmenity, dateError,
+    linkAmenity, dateError, dateWarning,
     checkEventHall, setEventHallRequest, changeEventTime, fillEventTime, resetEventHallCheck
   }
 }

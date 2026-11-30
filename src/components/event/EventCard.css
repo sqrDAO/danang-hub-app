@@ -180,6 +180,10 @@
   color: var(--accent-primary);
 }
 
+.ecard-note-warning {
+  color: var(--color-warning);
+}
+
 .ecard-actions {
   padding: 0 var(--spacing-lg) var(--spacing-lg);
 }
