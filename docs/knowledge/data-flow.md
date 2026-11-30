@@ -275,9 +275,11 @@ pending ──admin reviewEvent(approve)──▶ approved      attendees[] ⇄ 
   waitlist rather than "reminded" about something they never joined. In-app via
   `createNotificationIfAbsent` plus browser push via `sendPushToMembers`; both key their
   dedupe on `event_reminder` + uid + eventId, so reruns deliver nothing twice.
-- **Event-space hours** are validated client-side by `validateEventSpaceTime()`
-  (`src/services/amenities.js`): weekdays from 18:00, weekends from 9:00, all days end
-  22:00 (`EVENT_SPACE_AVAILABILITY`).
+- **Event-space rules** are checked client-side in `src/utils/eventSpaceHours.js`.
+  `getEventSpaceError()` blocks the form for a Hub closure, an unavailable venue or the
+  venue's closed day. `getEventSpaceHoursWarning()` only warns outside the usual hours
+  (weekdays from 18:00, weekends from 9:00, all days end 22:00, `EVENT_SPACE_AVAILABILITY`,
+  narrowed by the venue's own hours); admins see those pending events flagged.
 
 ---
 

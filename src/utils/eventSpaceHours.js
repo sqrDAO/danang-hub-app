@@ -1,4 +1,4 @@
-// Event Hall hours for events. Kept free of Firebase imports so the rules can be
+// Event Hall rules for events. Kept free of Firebase imports so the rules can be
 // unit-tested. Extensions are required: tests load this through Node's ESM.
 import { getHubDayOfWeek, parseHubDateTime, toDatetimeLocalHub } from './timezone.js'
 import { rangeOverlapsClosure } from './hubClosures.js'
@@ -30,28 +30,9 @@ const getVenueWindow = (amenity, isWeekend) => {
   const policyStart = isWeekend ? EVENT_SPACE_AVAILABILITY.startHour : EVENT_SPACE_AVAILABILITY.weekdayStartHour
   const venueStart = isWeekend ? amenity?.startHour : amenity?.weekdayStartHour
   return {
-    policyStart,
     start: Math.max(policyStart, asHour(venueStart, policyStart)),
     end: Math.min(EVENT_SPACE_AVAILABILITY.endHour, asHour(amenity?.endHour, EVENT_SPACE_AVAILABILITY.endHour))
   }
-}
-
-const getPolicyHoursError = (window, startHour, endHour, isWeekend) => {
-  if (startHour < window.policyStart) {
-    return { key: isWeekend ? 'memberEvents.modal.weekendHoursError' : 'memberEvents.modal.weekdayHoursError' }
-  }
-  if (endHour > EVENT_SPACE_AVAILABILITY.endHour) return { key: 'memberEvents.modal.endTimeError' }
-  return null
-}
-
-const getHoursError = (amenity, startHour, endHour, isWeekend) => {
-  const window = getVenueWindow(amenity, isWeekend)
-  const policyError = getPolicyHoursError(window, startHour, endHour, isWeekend)
-  if (policyError) return policyError
-  if (startHour < window.start || endHour > window.end) {
-    return { key: 'memberEvents.modal.venueHoursError', params: { start: window.start, end: window.end } }
-  }
-  return null
 }
 
 const getVenueDayError = (amenity, dayOfWeek) => {
@@ -60,21 +41,33 @@ const getVenueDayError = (amenity, dayOfWeek) => {
   return availableDays.includes(dayOfWeek) ? null : { key: 'memberEvents.modal.venueDayError' }
 }
 
-// `{ key, params }` for the first rule the event breaks, or null when it fits.
-// `amenity` is the selected venue; without one only the Hub-wide policy applies.
-export const validateEventSpaceTime = (dateValue, durationMinutes = 60, amenity = null) => {
+const parseEventStart = (dateValue) => {
   if (!dateValue) return null
   const date = parseHubDateTime(dateValue)
-  if (Number.isNaN(date.getTime())) return null
+  return Number.isNaN(date.getTime()) ? null : date
+}
 
+// `{ key }` for a rule no event may break (a Hub closure, an unavailable venue,
+// the venue's closed day), or null. `amenity` is the selected venue; without
+// one only the Hub-wide policy applies.
+export const getEventSpaceError = (dateValue, durationMinutes = 60, amenity = null) => {
+  const date = parseEventStart(dateValue)
+  if (!date) return null
   const end = new Date(date.getTime() + durationMinutes * 60 * 1000)
-  // A Hub closure outranks the hour rules: no start time on that day is valid.
+  // A Hub closure outranks the venue rules: no start time on that day is valid.
   if (rangeOverlapsClosure(date, end)) return { key: 'memberEvents.modal.hubClosedError' }
+  return getVenueDayError(amenity, getHubDayOfWeek(date))
+}
 
+// `{ key, params }` when the event starts or ends outside the venue's usual
+// hours that day, else null. Only a warning: events don't book the hall, and
+// the Hub team agrees the time with the organizer when reviewing.
+export const getEventSpaceHoursWarning = (dateValue, durationMinutes = 60, amenity = null) => {
+  const date = parseEventStart(dateValue)
+  if (!date) return null
   const dayOfWeek = getHubDayOfWeek(date)
-  const dayError = getVenueDayError(amenity, dayOfWeek)
-  if (dayError) return dayError
-
+  const window = getVenueWindow(amenity, dayOfWeek === 0 || dayOfWeek === 6)
   const startHour = getHubHourOfDay(date)
-  return getHoursError(amenity, startHour, startHour + durationMinutes / 60, dayOfWeek === 0 || dayOfWeek === 6)
+  if (startHour >= window.start && startHour + durationMinutes / 60 <= window.end) return null
+  return { key: 'memberEvents.modal.hoursWarning', params: { start: window.start, end: window.end } }
 }

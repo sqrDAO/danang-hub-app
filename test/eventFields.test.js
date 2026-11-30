@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { getWhenText, EVENT_VIEWS, getVisibleFields, isWebLink, hasEventPage, getUnfamiliarLinkHost, getEventVenueId, getVenuePayload, getEventFormPayload, getImportedFormValues, readEventTime, getEndTimeValue } from '../src/components/event/eventFields.js'
+import { getWhenText, EVENT_VIEWS, getVisibleFields, isWebLink, hasEventPage, getUnfamiliarLinkHost, getEventVenueId, getVenuePayload, getEventFormPayload, getImportedFormValues, readEventTime, getEndTimeValue, isOutsideHallHours } from '../src/components/event/eventFields.js'
 
 test('admin view shows every field, restricted ones included', () => {
   const fields = getVisibleFields('admin')
@@ -199,4 +199,14 @@ test('getEventFormPayload stores the time row length', () => {
 test('getEndTimeValue adds the length and wraps past midnight', () => {
   assert.equal(getEndTimeValue('18:30', 90), '20:00')
   assert.equal(getEndTimeValue('23:30', 60), '00:30')
+})
+
+test('isOutsideHallHours flags only Hub-venue events outside usual hours', () => {
+  const hall = { id: 'hall' }
+  // 2026-11-04 is a Wednesday; Hub time is UTC+7.
+  const at = (hubTime, extra) => ({ date: `2026-11-04T${hubTime}:00+07:00`, duration: 120, ...extra })
+  assert.equal(isOutsideHallHours(at('19:00', { requestedAmenityId: 'hall' }), [hall]), false)
+  assert.equal(isOutsideHallHours(at('21:00', { requestedAmenityId: 'hall' }), [hall]), true)
+  assert.equal(isOutsideHallHours(at('10:00', { requestedAmenityId: 'hall' }), [hall]), true)
+  assert.equal(isOutsideHallHours(at('10:00'), [hall]), false)
 })

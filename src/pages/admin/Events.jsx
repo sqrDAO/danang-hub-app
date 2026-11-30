@@ -10,7 +10,7 @@ import EventDetailModal from '../../components/event/EventDetailModal'
 import EventRegistrantsModal from '../../components/event/EventRegistrantsModal'
 import EventCard from '../../components/event/EventCard'
 import EventFormModal from '../../components/event/EventFormModal'
-import { getEventVenueId, getEventFormPayload, readEventTime, getUnfamiliarLinkHost } from '../../components/event/eventFields'
+import { getEventVenueId, getEventFormPayload, readEventTime, getUnfamiliarLinkHost, isOutsideHallHours } from '../../components/event/eventFields'
 import { useEventHallCheck } from '../../components/event/useEventHallCheck'
 import {
   getEvents,
@@ -281,13 +281,16 @@ const EventCardActions = ({
   </div>
 )
 
-const AdminEventCard = ({ event, t, onShowHost, onOpenDetails, onShowRegistrants, ...actionProps }) => (
+const AdminEventCard = ({ event, amenities, t, onShowHost, onOpenDetails, onShowRegistrants, ...actionProps }) => (
   <EventCard
     event={event}
     view="admin"
     onOpen={onOpenDetails}
     onShowHost={onShowHost}
     onShowRegistrants={onShowRegistrants}
+    context={event.status === 'pending' && isOutsideHallHours(event, amenities) && (
+      <p className="ecard-note ecard-note-warning">{t('adminEvents.outsideHours')}</p>
+    )}
     actions={<EventCardActions event={event} t={t} {...actionProps} />}
   />
 )
@@ -409,7 +412,7 @@ const AdminEvents = () => {
   const bannerInputRef = useRef(null)
   const { allEvents, pendingEvents, members, membersLoading, membersError, amenities, isLoading } = useAdminEventsData()
   const {
-    linkAmenity, dateError,
+    linkAmenity, dateError, dateWarning,
     checkEventHall, setEventHallRequest, changeEventTime, fillEventTime, resetEventHallCheck
   } = useEventHallCheck(t, amenities)
 
@@ -580,6 +583,7 @@ const AdminEvents = () => {
               <AdminEventCard
                 key={event.id}
                 event={event}
+                amenities={amenities}
                 t={t}
                 onShowHost={() => setHostModalMember(getOrganizer(event.organizerId))}
                 onOpenDetails={setDetailEvent}
@@ -609,6 +613,7 @@ const AdminEvents = () => {
           members={members}
           isAdmin
           dateError={dateError}
+          dateWarning={dateWarning}
           changeEventTime={changeEventTime}
           fillEventTime={fillEventTime}
           checkEventHall={checkEventHall}

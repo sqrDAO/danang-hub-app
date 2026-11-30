@@ -28,7 +28,7 @@ Live app: **https://app.danangblockchainhub.com**
 - **Check-in / Check-out** — manual and automatic checkout (hourly Cloud Function)
 - **Bulk Approval** — admins can approve all pending bookings in one click
 - **Booking Status Workflow** — `pending → approved → checked-in → completed`
-- **Event-Space Restrictions** — event space requires bookings outside office hours (weekdays: after 6 PM; weekends: 8 AM – 10 PM, must end by 10 PM)
+- **Event-Space Restrictions** — event space requires bookings outside office hours (weekdays: after 6 PM; weekends: 9 AM – 10 PM, must end by 10 PM)
 - **Hub Closures** — declared holiday/shutdown dates close every amenity for whole days: no new bookings, no Event Hall events, and recurring/fixed-desk plans skip those days. Events that do not request the Event Hall (online or off-site) are unaffected (`src/utils/hubClosures.js`, mirrored in `functions/hubClosures.js`)
 
 ### Event Management
@@ -37,8 +37,9 @@ Live app: **https://app.danangblockchainhub.com**
   - Supported page hosts: `lu.ma`, `luma.com`, `meetup.com`, `meetu.ps`, `eventbrite.com`, `eventbrite.co.uk` (also `www.`). Other regional domains, Eventbrite custom subdomains and unverified shorteners are rejected; use a supported canonical event URL. Login-only, blocked or metadata-free pages fall back to manual entry. Covers come only from `images.lumacdn.com`, `secure-content.meetupstatic.com` and `img.evbuc.com`; failed cover downloads require manual upload.
 - **Revisioned Approval Workflow** — organizers can revise future events; approved or
   rejected revisions return to pending review
-- **Venue** — one optional Hub venue per event (Event Hall hours and Hub closures apply);
-  events don't book the hall, since ops agrees each event with its organizer
+- **Venue** — one optional Hub venue per event. Hub closures and the venue's closed days block the
+  request; times outside the venue's usual hours only warn, and admins see those pending events
+  flagged. Events don't book the hall, since ops agrees each event with its organizer
 - **Waitlist System** — automatic waitlist + promotion when spots open
 - **Organizer Profile Modal** — view host details inline on any event card
 - **Event Reminders** — scheduled email reminders sent 24 hours before events

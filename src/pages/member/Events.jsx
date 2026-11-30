@@ -831,7 +831,7 @@ const useMemberEventModal = ({ t, currentUser, userProfile, amenities }) => {
   const [hasAcceptedGuidelines, setHasAcceptedGuidelines] = useState(false)
   const [prefillAmenityId, setPrefillAmenityId] = useState(null)
   const {
-    linkAmenity, dateError,
+    linkAmenity, dateError, dateWarning,
     checkEventHall, setEventHallRequest, changeEventTime, fillEventTime, resetEventHallCheck
   } = useEventHallCheck(t, amenities)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -896,7 +896,7 @@ const useMemberEventModal = ({ t, currentUser, userProfile, amenities }) => {
 
   return {
     isModalOpen, editingEvent, hasAcceptedGuidelines, linkAmenity, prefillAmenityId,
-    dateError, isSubmitting, setHasAcceptedGuidelines, setEventHallRequest,
+    dateError, dateWarning, isSubmitting, setHasAcceptedGuidelines, setEventHallRequest,
     changeEventTime, fillEventTime, checkEventHall, resetEventModal, handleSubmit,
     handleOpenCreateModal, openCreateForAmenity, handleEditMyEvent, bannerInputRef,
     deleteMutation
@@ -1014,7 +1014,7 @@ const MemberEvents = () => {
 
   const {
     isModalOpen, editingEvent, hasAcceptedGuidelines, linkAmenity, prefillAmenityId,
-    dateError, isSubmitting, setHasAcceptedGuidelines,
+    dateError, dateWarning, isSubmitting, setHasAcceptedGuidelines,
     setEventHallRequest, changeEventTime, fillEventTime, checkEventHall, resetEventModal, handleSubmit,
     handleOpenCreateModal, openCreateForAmenity, handleEditMyEvent, bannerInputRef,
     deleteMutation
@@ -1129,6 +1129,7 @@ const MemberEvents = () => {
           prefillAmenityId={prefillAmenityId}
           amenities={amenities}
           dateError={dateError}
+          dateWarning={dateWarning}
           changeEventTime={changeEventTime}
           fillEventTime={fillEventTime}
           checkEventHall={checkEventHall}
