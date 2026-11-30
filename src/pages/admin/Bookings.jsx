@@ -953,15 +953,15 @@ const AdminBookings = () => {
             </div>
           )}
         </div>
-      </div>
 
-      <AssignBookingModal
-        isOpen={isAssignModalOpen}
-        onClose={() => setIsAssignModalOpen(false)}
-        members={members}
-        amenities={amenities}
-        onAssigned={handleAssigned}
-      />
+        <AssignBookingModal
+          isOpen={isAssignModalOpen}
+          onClose={() => setIsAssignModalOpen(false)}
+          members={members}
+          amenities={amenities}
+          onAssigned={handleAssigned}
+        />
+      </div>
     </Layout>
   )
 }
