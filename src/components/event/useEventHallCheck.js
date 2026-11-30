@@ -2,8 +2,15 @@ import { useRef, useState } from 'react'
 import { validateEventSpaceTime } from '../../utils/eventSpaceHours'
 import { getEndTimeValue, readEventTime } from './eventFields'
 
+// editOwnEvent (functions/eventLifecycle.js) rejects anything shorter, so a
+// shorter event could be created but never edited by its organizer.
+const MIN_EVENT_MINUTES = 15
+
 const getTimeError = ({ start, duration }, linked, amenity) => {
   if (duration !== null && duration <= 0) return { key: 'memberEvents.modal.endBeforeStartError' }
+  if (duration !== null && duration < MIN_EVENT_MINUTES) {
+    return { key: 'memberEvents.modal.minDurationError', params: { minutes: MIN_EVENT_MINUTES } }
+  }
   return linked ? validateEventSpaceTime(start, duration ?? 60, amenity) : null
 }
 

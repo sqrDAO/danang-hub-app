@@ -747,6 +747,7 @@
       "weekendHoursError": "Events on weekends must start from 9:00 AM.",
       "endTimeError": "Event must end by 10:00 PM.",
       "endBeforeStartError": "End time must be after the start time.",
+      "minDurationError": "The event must last at least {{minutes}} minutes.",
       "venueHoursError": "This venue is only open {{start}}:00–{{end}}:00 on that day.",
       "venueDayError": "This venue is closed on that day. Pick another day or venue.",
       "venueUnavailableError": "This venue is currently unavailable. Pick another venue.",

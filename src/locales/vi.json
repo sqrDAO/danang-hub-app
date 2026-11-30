@@ -745,6 +745,7 @@
       "weekendHoursError": "Sự kiện vào cuối tuần phải bắt đầu từ 9:00 trở đi.",
       "endTimeError": "Sự kiện phải kết thúc trước 22:00.",
       "endBeforeStartError": "Giờ kết thúc phải sau giờ bắt đầu.",
+      "minDurationError": "Sự kiện phải kéo dài ít nhất {{minutes}} phút.",
       "venueHoursError": "Địa điểm này chỉ mở cửa từ {{start}}:00 đến {{end}}:00 vào ngày đó.",
       "venueDayError": "Địa điểm này đóng cửa vào ngày đó. Vui lòng chọn ngày hoặc địa điểm khác.",
       "venueUnavailableError": "Địa điểm này hiện không khả dụng. Vui lòng chọn địa điểm khác.",

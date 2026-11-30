@@ -20,6 +20,7 @@ Creators type the event length in minutes (18:30–21:00 means 150). Hub events 
 - [ ] Picking a start on a new event fills the end 1 h later.
 - [ ] Moving the start moves the end, keeping the gap.
 - [ ] An end at or before the start shows "End time must be after the start time." and disables submit.
+- [ ] An end less than 15 minutes after the start shows "The event must last at least 15 minutes." and disables submit (`editOwnEvent` rejects shorter events).
 - [ ] Editing an event shows its date, start and end.
 - [ ] A Luma/Meetup/Eventbrite import fills the date, start and end.
 - [ ] The Event Hall hours check still runs on every time change.
@@ -31,6 +32,7 @@ Creators type the event length in minutes (18:30–21:00 means 150). Hub events 
 - `npm run lint && npm run build && (cd functions && npm run lint)` → green
 - `VITE_SKIP_AUTH=true npm run dev`, member Events → Create: pick a date, start 18:30 → end 19:30; set end 21:00, move start to 19:00 → end 21:30
 - same form: end 18:00 with start 19:00 → error shown, submit disabled
+- same form: start 18:00, end 18:10 → 15-minute error shown, submit disabled
 - admin Events → edit the fixture event → its date, start and end shown; save keeps the duration
 - regression: Event Hall hours error still blocks a weekday 23:00 end; event detail still shows start – end
 
