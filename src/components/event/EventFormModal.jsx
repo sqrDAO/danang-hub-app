@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import Modal from '../Modal'
 import EventImportField from './EventImportField'
 import { toDatetimeLocalHub } from '../../utils/timezone'
-import { MAX_EVENT_CAPACITY, getEventVenueId, getEventSpaces, getDefaultEventSpace, getAmenityName } from './eventFields'
+import { MAX_EVENT_CAPACITY, getEventVenueId, getEventSpaces, getDefaultEventSpace, getAmenityName, getEndTimeValue } from './eventFields'
 import './EventFormModal.css'
 
 const EventGuidelinesAcknowledgement = ({ hasAcceptedGuidelines, setHasAcceptedGuidelines, t }) => (
@@ -15,10 +15,17 @@ const EventGuidelinesAcknowledgement = ({ hasAcceptedGuidelines, setHasAcceptedG
   </div>
 )
 
+// An edited event's date, start and end as the time row's input values.
+const getTimeDefaults = (event) => {
+  if (!event?.date) return { date: '', startTime: '', endTime: '' }
+  const [date, startTime] = toDatetimeLocalHub(event.date).split('T')
+  return { date, startTime, endTime: getEndTimeValue(startTime, event.duration || 60) }
+}
+
 const getEventFormDefaults = (event) => ({
   title: event?.title ?? '',
   description: event?.description ?? '',
-  date: event?.date ? toDatetimeLocalHub(event.date) : '',
+  time: getTimeDefaults(event),
   capacity: String(event?.capacity ?? MAX_EVENT_CAPACITY),
   hostingProjects: event?.hostingProjects ?? '',
   eventLink: event?.eventLink ?? ''
@@ -68,19 +75,24 @@ const EventBannerField = ({ bannerInputRef, isEdit, currentBannerUrl, t }) => {
   </div>
 }
 
-const EventScheduleFields = ({
-  dateError, dateValue, eventDuration, changeEventDuration, checkEventHall,
-  linkAmenity, capacity, t
-}) => <>
+// One day only: a date, then start – end on that day.
+const EventTimeRow = ({ time, dateError, changeEventTime, t }) => {
+  const fieldClass = `form-field ${dateError ? 'form-field-error' : ''}`
+  const onChange = (event) => changeEventTime(event.target)
+  return <div className="event-time-row">
+    <input type="date" id="event-date" name="date" className={`${fieldClass} event-time-date`} aria-label={t('memberEvents.modal.dateLabel')} defaultValue={time.date} onChange={onChange} required />
+    <input type="time" name="startTime" className={fieldClass} aria-label={t('memberEvents.modal.startTimeLabel')} defaultValue={time.startTime} onChange={onChange} required />
+    <span className="event-time-dash" aria-hidden="true">–</span>
+    <input type="time" name="endTime" className={fieldClass} aria-label={t('memberEvents.modal.endTimeLabel')} defaultValue={time.endTime} onChange={onChange} required />
+  </div>
+}
+
+const EventScheduleFields = ({ dateError, time, changeEventTime, linkAmenity, capacity, t }) => <>
     <div className="form-group">
-      <label className="form-label">{t('memberEvents.modal.dateTimeLabel')}</label>
-      <input type="datetime-local" name="date" className={`form-field ${dateError ? 'form-field-error' : ''}`} defaultValue={dateValue} onChange={(event) => checkEventHall(event.target.form)} required />
+      <label className="form-label" htmlFor="event-date">{t('memberEvents.modal.dateTimeLabel')}</label>
+      <EventTimeRow time={time} dateError={dateError} changeEventTime={changeEventTime} t={t} />
       {linkAmenity && <small className="form-hint">{t('memberEvents.modal.availabilityHint')}</small>}
       {dateError && <p className="form-error">{dateError}</p>}
-    </div>
-    <div className="form-group">
-      <label className="form-label">{t('memberEvents.modal.durationLabel')}</label>
-      <input type="number" name="duration" className="form-field" value={eventDuration} onChange={(event) => changeEventDuration(event.target.value, event.target.form)} min="15" step="15" required />
     </div>
     <div className="form-group">
       <label className="form-label">{t('memberEvents.modal.capacityLabel')}</label>
@@ -90,14 +102,13 @@ const EventScheduleFields = ({
   </>
 
 const EventDetailsFields = ({
-  editingEvent, dateError, eventDuration, changeEventDuration, checkEventHall,
-  bannerInputRef, linkAmenity, t
+  editingEvent, dateError, changeEventTime, bannerInputRef, linkAmenity, t
 }) => {
   const defaults = getEventFormDefaults(editingEvent)
   return <>
     <EventTextFields defaults={defaults} t={t} />
     <EventBannerField bannerInputRef={bannerInputRef} isEdit={Boolean(editingEvent)} currentBannerUrl={editingEvent?.bannerUrl} t={t} />
-    <EventScheduleFields dateError={dateError} dateValue={defaults.date} eventDuration={eventDuration} changeEventDuration={changeEventDuration} checkEventHall={checkEventHall} linkAmenity={linkAmenity} capacity={defaults.capacity} t={t} />
+    <EventScheduleFields dateError={dateError} time={defaults.time} changeEventTime={changeEventTime} linkAmenity={linkAmenity} capacity={defaults.capacity} t={t} />
   </>
 }
 
@@ -179,8 +190,8 @@ const getModalCopyKeys = ({ isEdit, isAdmin, isSubmitting }) => {
 // member's new event behind the guidelines acknowledgement.
 const EventFormModal = ({
   isModalOpen, editingEvent, requireGuidelines, hasAcceptedGuidelines, setHasAcceptedGuidelines,
-  linkAmenity, prefillAmenityId, amenities, isAdmin, members, dateError, eventDuration,
-  changeEventDuration, checkEventHall, bannerInputRef, isSubmitting,
+  linkAmenity, prefillAmenityId, amenities, isAdmin, members, dateError,
+  changeEventTime, fillEventTime, checkEventHall, bannerInputRef, isSubmitting,
   setEventHallRequest, resetEventModal, handleSubmit, t
 }) => {
   const isEdit = Boolean(editingEvent)
@@ -196,8 +207,8 @@ const EventFormModal = ({
       <form onSubmit={handleSubmit}>
         {needsGuidelines && <EventGuidelinesAcknowledgement hasAcceptedGuidelines={hasAcceptedGuidelines} setHasAcceptedGuidelines={setHasAcceptedGuidelines} t={t} />}
         <fieldset className="event-create-fieldset" disabled={needsGuidelines && !hasAcceptedGuidelines}>
-          {!isEdit && <EventImportField changeEventDuration={changeEventDuration} t={t} />}
-          <EventDetailsFields editingEvent={editingEvent} dateError={dateError} eventDuration={eventDuration} changeEventDuration={changeEventDuration} checkEventHall={checkEventHall} bannerInputRef={bannerInputRef} linkAmenity={linkAmenity} t={t} />
+          {!isEdit && <EventImportField fillEventTime={fillEventTime} t={t} />}
+          <EventDetailsFields editingEvent={editingEvent} dateError={dateError} changeEventTime={changeEventTime} bannerInputRef={bannerInputRef} linkAmenity={linkAmenity} t={t} />
           {isAdmin && <EventOrganizerField editingEvent={editingEvent} members={members} t={t} />}
           <EventHallRequestToggle linkAmenity={linkAmenity} setEventHallRequest={setEventHallRequest} t={t} />
           {linkAmenity && <EventHallFields editingEvent={editingEvent} prefillAmenityId={prefillAmenityId} amenities={amenities} checkEventHall={checkEventHall} t={t} />}
