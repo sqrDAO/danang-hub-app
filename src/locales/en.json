@@ -854,6 +854,7 @@
     "confirmCancel": "Cancel this partner desk plan? All pending/approved bookings in this plan will be cancelled."
   },
   "toast": {
+    "hostProfileFailed": "Couldn't load the host's profile. Please try again.",
     "amenityCreatedWithUploadErrors": "Amenity created but some photos failed to upload: {{message}}",
     "amenityCreated": "Amenity created successfully!",
     "amenityCreateFailed": "Failed to create amenity. Please try again.",

@@ -852,6 +852,7 @@
     "confirmCancel": "Hủy gói bàn đối tác này? Tất cả lượt đặt chỗ đang chờ/đã duyệt trong gói sẽ bị hủy."
   },
   "toast": {
+    "hostProfileFailed": "Không thể tải hồ sơ người tổ chức. Vui lòng thử lại.",
     "amenityCreatedWithUploadErrors": "Đã tạo tiện ích nhưng một số ảnh tải lên thất bại: {{message}}",
     "amenityCreated": "Tạo tiện ích thành công!",
     "amenityCreateFailed": "Không thể tạo tiện ích. Vui lòng thử lại.",

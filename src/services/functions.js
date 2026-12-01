@@ -6,6 +6,8 @@ import { markConflictCheckError, retryTransientOnce } from '../utils/conflictChe
 import {
   checkLocalBookingConflicts,
   editLocalOwnEvent,
+  getLocalEvent,
+  getLocalMember,
   importLocalEvent,
   listLocalAmenityRanges,
   reviewLocalEvent
@@ -85,6 +87,16 @@ export const reviewEvent = async ({ eventId, expectedRevision, action, reason = 
   if (LOCAL_DEV_MODE) return reviewLocalEvent({ eventId, action, reason })
   const review = httpsCallable(functions, 'reviewEvent')
   const result = await review({ eventId, expectedRevision, action, reason })
+  return result.data
+}
+
+// The organizer's profile for the host modal. Members cannot read other
+// members' docs (firestore.rules), so it comes through the event: the callable
+// answers for approved events, or for the organizer and admins (#328).
+export const getEventOrganizer = async (eventId) => {
+  if (LOCAL_DEV_MODE) return getLocalMember(getLocalEvent(eventId)?.organizerId ?? '')
+  const load = httpsCallable(functions, 'getEventOrganizer')
+  const result = await load({ eventId })
   return result.data
 }
 
