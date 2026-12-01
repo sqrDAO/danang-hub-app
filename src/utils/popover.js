@@ -36,17 +36,18 @@ const dispatchToggle = (el, type, newState) => {
 }
 
 // The element that opened a fallback popover gets focus back when it closes
-// with focus inside, as a native popovertarget invoker does.
+// with focus inside, as a native popovertarget invoker does (except on light
+// dismiss, which natively leaves focus alone).
 const invokers = new WeakMap()
 
-const setFallbackOpen = (el, open) => {
+const setFallbackOpen = (el, open, restoreFocus = true) => {
   const state = open ? 'open' : 'closed'
   dispatchToggle(el, 'beforetoggle', state)
   const hadFocus = el.contains(el.ownerDocument.activeElement)
   el.toggleAttribute(FALLBACK_OPEN_ATTR, open)
   dispatchToggle(el, 'toggle', state)
   const invoker = invokers.get(el)
-  if (!open && hadFocus && invoker?.isConnected) invoker.focus()
+  if (!open && restoreFocus && hadFocus && invoker?.isConnected) invoker.focus()
 }
 
 export const hidePopover = (el) => {
@@ -70,13 +71,14 @@ export const showPopover = (el, source) => {
 
 const invokerOf = (node) => node?.closest?.('[popovertarget]') ?? null
 
-// Native light dismiss runs on pointer down, not click, which also matters on
-// iOS: a tap on a non-clickable area never dispatches a click to document.
-const lightDismiss = (doc, event) => {
-  const invoker = invokerOf(event.target)
+// Native light dismiss notes the pointerdown target and closes on pointerup,
+// not click (on iOS a tap on a non-clickable area never dispatches a click to
+// document); a pan ends in pointercancel instead, so scrolling keeps it open.
+const lightDismiss = (doc, target) => {
+  const invoker = invokerOf(target)
   openFallbackPopovers(doc)
-    .filter(el => !el.contains(event.target) && invoker?.getAttribute('popovertarget') !== el.id)
-    .forEach(hidePopover)
+    .filter(el => !el.contains(target) && invoker?.getAttribute('popovertarget') !== el.id)
+    .forEach(el => setFallbackOpen(el, false, false))
 }
 
 // React's root listener runs first, so a handler that calls preventDefault()
@@ -97,8 +99,14 @@ const closeOnEscape = (doc, event) => {
 // Returns a cleanup; does nothing where the Popover API exists.
 export const installPopoverFallback = (doc = globalThis.document, supported = supportsPopover()) => {
   if (!doc || supported) return () => {}
+  let downTarget = null
   const listeners = [
-    ['pointerdown', event => lightDismiss(doc, event)],
+    ['pointerdown', event => { downTarget = event.target }],
+    ['pointerup', () => {
+      if (downTarget) lightDismiss(doc, downTarget)
+      downTarget = null
+    }],
+    ['pointercancel', () => { downTarget = null }],
     ['click', event => invoke(doc, event)],
     ['keydown', event => closeOnEscape(doc, event)]
   ]

@@ -88,6 +88,12 @@ class FakeElement extends EventTarget {
   focus() { this.ownerDocument.activeElement = this }
 }
 
+// A tap or click as the pointer events reach document, before click
+const press = (doc, target) => {
+  doc.fire('pointerdown', target)
+  doc.fire('pointerup', target)
+}
+
 // Mirrors useAnchoredPopover: React state follows the toggle event.
 const trackOpen = (popover) => {
   const state = { open: false, events: [] }
@@ -184,10 +190,10 @@ test('wallet sign-in still reports a failed connect()', async () => {
 test('header menu opens from its popovertarget button and closes on a second click', () => {
   const { doc, menu, avatar, uninstall } = setupHeader()
   const state = trackOpen(menu)
-  doc.fire('pointerdown', avatar)
+  press(doc, avatar)
   doc.fire('click', avatar)
   assert.equal(state.open, true)
-  doc.fire('pointerdown', avatar)
+  press(doc, avatar)
   doc.fire('click', avatar)
   assert.equal(state.open, false)
   uninstall()
@@ -209,15 +215,33 @@ test('notification bell opens, and opening it closes the user menu', () => {
 test('a click inside the menu keeps it open; outside or Esc closes it', () => {
   const { doc, page, menu, menuButton, menuItem } = setupHeader()
   doc.fire('click', menuButton)
-  doc.fire('pointerdown', menuItem)
+  press(doc, menuItem)
   assert.equal(isPopoverOpen(menu), true)
-  doc.fire('pointerdown', page)
+  press(doc, page)
   assert.equal(isPopoverOpen(menu), false)
   doc.fire('click', menuButton)
   doc.fire('keydown', page, { key: 'Enter' })
   assert.equal(isPopoverOpen(menu), true)
   doc.fire('keydown', page, { key: 'Escape' })
   assert.equal(isPopoverOpen(menu), false)
+})
+
+test('a scroll that starts outside (pointercancel) keeps the menu open', () => {
+  const { doc, page, menu, menuButton } = setupHeader()
+  doc.fire('click', menuButton)
+  doc.fire('pointerdown', page)
+  doc.fire('pointercancel', page)
+  doc.fire('pointerup', page)
+  assert.equal(isPopoverOpen(menu), true)
+})
+
+test('light dismiss leaves focus where it is, as natively', () => {
+  const { doc, page, menu, menuButton, menuItem } = setupHeader()
+  doc.fire('click', menuButton)
+  menuItem.focus()
+  press(doc, page)
+  assert.equal(isPopoverOpen(menu), false)
+  assert.equal(doc.activeElement, menuItem)
 })
 
 test('closing returns focus to the invoker only when focus was inside', () => {
@@ -241,7 +265,7 @@ test('a prevented click (Login wallet button) does not toggle its picker', () =>
   assert.equal(isPopoverOpen(picker), false)
   // the handler opens it after discovery; a pointerdown on its button keeps it
   showPopover(picker, button)
-  doc.fire('pointerdown', button)
+  press(doc, button)
   assert.equal(isPopoverOpen(picker), true)
 })
 
@@ -250,7 +274,7 @@ test('manual popovers are left alone by light dismiss and Esc', () => {
   const toast = doc.create({ popover: 'manual' })
   installPopoverFallback(doc, false)
   showPopover(toast)
-  doc.fire('pointerdown', doc.create())
+  press(doc, doc.create())
   doc.fire('keydown', doc.create(), { key: 'Escape' })
   assert.equal(isPopoverOpen(toast), true)
 })
@@ -274,6 +298,7 @@ test('with the Popover API, the helpers use the native methods and no fallback i
   assert.deepEqual(calls, [['show', { source }], ['hide']])
 
   const doc = new FakeDocument()
-  withHTMLElement({ showPopover() {} }, () => installPopoverFallback(doc))()
+  const uninstall = withHTMLElement({ showPopover() {} }, () => installPopoverFallback(doc))
   assert.equal(doc.listenerCount(), 0)
+  uninstall()
 })

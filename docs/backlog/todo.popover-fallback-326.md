@@ -20,7 +20,8 @@
 - [ ] `hidePopover` does not throw when `showPopover` is undefined and `matches(':popover-open')` throws
 - [ ] Wallet sign-in reaches `connect()` when the Popover API is absent
 - [ ] Without the API, a `popovertarget` click opens the header menu and notification panel, a second click closes it
-- [ ] Without the API, a click outside or Esc closes an open fallback popover, and opening one closes the other
+- [ ] Without the API, a press outside (pointerdown + pointerup) or Esc closes an open fallback popover, and opening one closes the other
+- [ ] Without the API, a pan that starts outside (pointercancel) leaves the popover open
 - [ ] Without the API, a click whose default was prevented (Login wallet buttons) does not toggle the picker
 - [ ] The Login wallet picker sits under the wallet row and its button's `aria-expanded` follows it, with and without the API
 - [ ] With the API, the helpers call the native methods and `installPopoverFallback` adds no listeners

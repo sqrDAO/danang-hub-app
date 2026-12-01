@@ -17,10 +17,9 @@ const fixedOrigin = (popover) => {
 // A top-layer popover ignores its DOM containing block, so it is placed from
 // the anchor's viewport rect. CSS reads these properties and keeps its own
 // offsets and breakpoints (the notification panel pins itself on phones).
-const placeFromAnchor = (anchor, popover) => {
+const placeFromAnchor = (anchor, popover, origin = fixedOrigin(popover)) => {
   if (!anchor?.isConnected) return
   const rect = anchor.getBoundingClientRect()
-  const origin = fixedOrigin(popover)
   popover.style.setProperty('--popover-top', `${rect.bottom - origin.top}px`)
   popover.style.setProperty('--popover-left', `${rect.left - origin.left}px`)
   // an x coordinate, not a `right` inset: the root's scrollbar gutter makes
@@ -64,7 +63,9 @@ const useAnchoredPopover = (anchorRef, popoverRef) => {
   useEffect(() => {
     const popover = popoverRef.current
     if (!isOpen || !popover) return undefined
-    const place = () => placeFromAnchor(anchorRef.current, popover)
+    // measured once per open: the probe is a DOM write, too costly per scroll
+    const origin = fixedOrigin(popover)
+    const place = () => placeFromAnchor(anchorRef.current, popover, origin)
     place()
     return followAnchor(place)
   }, [isOpen, anchorRef, popoverRef])
