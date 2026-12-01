@@ -179,7 +179,9 @@ connection anyway, and the page is the only phishing defense.
   - Registrations with a loopback redirect (Claude Code, local tools) are
     limited to 10 per IP per hour (`oauthRateLimits/dcr-ip-<ip hash>-<hour>`)
     and 100 per hour for all IPs together (`oauthRateLimits/dcr-loopback-<hour>`),
-    so loopback alone cannot fill the unused-client ceiling (#327).
+    so loopback alone cannot fill the unused-client ceiling (#327). The
+    tradeoff: rotated IPs can use up that hour's loopback cap (warning at
+    50 %), which locks out loopback clients only until the hour ends.
   - "IP" here and for `/oauth/authorize` is `functions/oauth/clientIp.js`
     (#327): `fastly-client-ip` only when the connection came from a Firebase
     Hosting origin fetcher (the last `X-Forwarded-For` entry, appended by

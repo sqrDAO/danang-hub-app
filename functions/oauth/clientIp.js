@@ -70,8 +70,11 @@ const limitKey = (ip) => {
   const full = groups.length > 1 ?
     [...head, ...Array(8 - head.length - tail.length).fill("0"), ...tail] :
     head;
-  return full.slice(0, 4).map((g) => parseInt(g, 16).toString(16))
-      .join(":") + "::/64";
+  const prefix = full.slice(0, 4).map((g) => parseInt(g, 16).toString(16));
+  // An all-zero prefix is an embedded IPv4 form (::ffff:a.b.c.d, ::1):
+  // keep the whole address rather than lumping them together.
+  return prefix.every((g) => g === "0") ? socket.address :
+    prefix.join(":") + "::/64";
 };
 
 // Returns {ip, source}: source "hosting" when Fastly-Client-IP was trusted,

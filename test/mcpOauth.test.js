@@ -321,6 +321,8 @@ test('DCR: IPv6 peers in one /64 share a bucket', async () => {
   assert.equal((await registerVia(db, { 'x-forwarded-for': '2001:db8:1:2:ffff:1:2:3' }, now)).statusCode, 429)
   assert.equal((await registerVia(db, { 'x-forwarded-for': '2001:db8:1:3::1' }, now)).statusCode, 201)
   assert.equal(clientIp({ headers: { 'x-forwarded-for': '2001:0db8:0001:0002:0000:0000:0000:0009' } }).ip, '2001:db8:1:2::/64')
+  assert.notEqual(clientIp({ headers: { 'x-forwarded-for': '::ffff:0102:0304' } }).ip,
+    clientIp({ headers: { 'x-forwarded-for': '::ffff:0506:0708' } }).ip, 'embedded IPv4 forms are not lumped into one /64')
 })
 
 test('DCR: loopback registrations share a global hourly cap below the unused-client ceiling', async () => {

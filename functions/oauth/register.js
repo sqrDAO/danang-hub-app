@@ -86,8 +86,10 @@ const limitsFor = (uris, ip, hour) => {
   return loopback ? [
     {id: `dcr-ip-${sha256(String(ip || "unknown")).slice(0, 16)}-${hour}`,
       max: LIMITS.loopbackPerIpHour},
-    {id: `dcr-loopback-${hour}`, max: LIMITS.loopbackPerHour},
-  ] : [{id: `dcr-hosted-${hour}`, max: LIMITS.hostedPerHour, hosted: true}];
+    {id: `dcr-loopback-${hour}`, max: LIMITS.loopbackPerHour,
+      warn: "oauth: loopback DCR at 50% of global hourly cap"},
+  ] : [{id: `dcr-hosted-${hour}`, max: LIMITS.hostedPerHour,
+    warn: "oauth: hosted DCR at 50% of hourly cap"}];
 };
 
 const registerClient = async (db, body, {ip, now = Date.now()} = {}) => {
@@ -118,8 +120,8 @@ const registerClient = async (db, body, {ip, now = Date.now()} = {}) => {
           {"Retry-After": retryHour});
     }
     buckets.forEach((bucket, i) => {
-      if (bucket.hosted && counts[i] + 1 === bucket.max / 2) {
-        logger.warn("oauth: hosted DCR at 50% of hourly cap", {hour});
+      if (bucket.warn && counts[i] + 1 === bucket.max / 2) {
+        logger.warn(bucket.warn, {hour});
       }
       tx.set(bucket.ref, {count: counts[i] + 1,
         expiresAt: ts((hour + 2) * HOUR)});
