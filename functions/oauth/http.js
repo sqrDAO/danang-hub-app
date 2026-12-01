@@ -35,6 +35,8 @@ const errorPage = (message) => "<!doctype html><html lang=\"en\"><head>" +
 const limitedIp = (req) => {
   const {ip, source} = clientIp(req);
   logger.info("oauth: client ip", {path: req.path, source});
+  // Every such request shares one "unknown" bucket, so make it visible.
+  if (!ip) logger.warn("oauth: no usable client ip", {path: req.path});
   return ip;
 };
 

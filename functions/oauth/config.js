@@ -35,6 +35,9 @@ const LIFETIME = {
 const LIMITS = {
   hostedPerHour: 500,
   loopbackPerIpHour: 10,
+  // All loopback registrations together, whatever IP they claim (#327): at
+  // most 2,400 a day, so loopback alone can never fill unusedClients.
+  loopbackPerHour: 100,
   // Stored /oauth/authorize requests per client IP per hour. Members at the
   // Hub share one address, so this is well above one person's retries.
   authorizePerIpHour: 60,

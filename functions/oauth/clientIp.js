@@ -22,6 +22,10 @@
 // this list, its requests fall back to the proxy address: limits get
 // stricter (members share a proxy's bucket) but are never bypassed. The
 // `source` that clientIp returns is logged so that shows up.
+//
+// Not airtight: Apps Script UrlFetchApp also connects from these ranges and
+// lets a script set any header. register.js therefore also caps loopback DCR
+// globally, so no choice of IP can fill the unused-client ceiling.
 const net = require("net");
 
 const HOSTING_PEER_RANGES = [
@@ -55,13 +59,32 @@ const peerIp = (req) => {
 const isHostingPeer = (ip) =>
   net.isIPv4(ip) && hostingPeers.check(ip, "ipv4");
 
+// An IPv6 host usually controls a whole /64 and can pick any source address
+// in it, so IPv6 addresses are keyed on their /64 prefix.
+const limitKey = (ip) => {
+  if (!net.isIPv6(ip)) return ip;
+  const socket = new net.SocketAddress({address: ip, family: "ipv6"});
+  const groups = socket.address.split("::");
+  const head = groups[0] ? groups[0].split(":") : [];
+  const tail = groups.length > 1 && groups[1] ? groups[1].split(":") : [];
+  const full = groups.length > 1 ?
+    [...head, ...Array(8 - head.length - tail.length).fill("0"), ...tail] :
+    head;
+  return full.slice(0, 4).map((g) => parseInt(g, 16).toString(16))
+      .join(":") + "::/64";
+};
+
 // Returns {ip, source}: source "hosting" when Fastly-Client-IP was trusted,
-// "peer" otherwise. ip is "" only for a request with no usable address.
+// "peer" otherwise. ip is the per-IP limit key (IPv6 as its /64), and "" only
+// for a request with no usable address.
 const clientIp = (req) => {
   const peer = peerIp(req);
   const fastly = normalize(req.headers && req.headers["fastly-client-ip"]);
   return isHostingPeer(peer) && fastly ?
-    {ip: fastly, source: "hosting"} : {ip: peer, source: "peer"};
+    {ip: limitKey(fastly), source: "hosting"} :
+    {ip: limitKey(peer), source: "peer"};
 };
 
-module.exports = {clientIp, peerIp, isHostingPeer, HOSTING_PEER_RANGES};
+module.exports = {
+  clientIp, peerIp, isHostingPeer, limitKey, HOSTING_PEER_RANGES,
+};

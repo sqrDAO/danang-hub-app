@@ -8,6 +8,7 @@ const { createOauthHandler } = require('./oauth/http')
 const { registerClient } = require('./oauth/register')
 const { authorize } = require('./oauth/authorize')
 const { clientIp } = require('./oauth/clientIp')
+const { LIMITS } = require('./oauth/config')
 const { token, revoke, validateAccessToken } = require('./oauth/token')
 const { createConsentService } = require('./oauth/consent')
 const { redirectMatches, isAllowedRedirect, verifyPkce, s256 } = require('./oauth/util')
@@ -309,6 +310,31 @@ test('clientIp trusts fastly-client-ip only from a Hosting peer', () => {
     { ip: '203.0.113.9', source: 'peer' }, 'no X-Forwarded-For: req.ip (emulator)')
   assert.deepEqual(clientIp({ headers: { 'fastly-client-ip': '198.51.100.1', 'x-forwarded-for': '34.1.2.3' } }),
     { ip: '34.1.2.3', source: 'peer' }, 'a Google Cloud customer address is not a Hosting peer')
+})
+
+test('DCR: IPv6 peers in one /64 share a bucket', async () => {
+  const { db } = makeStore()
+  const now = Date.now()
+  for (let i = 1; i <= 10; i++) {
+    assert.equal((await registerVia(db, { 'x-forwarded-for': `2001:db8:1:2::${i.toString(16)}` }, now)).statusCode, 201)
+  }
+  assert.equal((await registerVia(db, { 'x-forwarded-for': '2001:db8:1:2:ffff:1:2:3' }, now)).statusCode, 429)
+  assert.equal((await registerVia(db, { 'x-forwarded-for': '2001:db8:1:3::1' }, now)).statusCode, 201)
+  assert.equal(clientIp({ headers: { 'x-forwarded-for': '2001:0db8:0001:0002:0000:0000:0000:0009' } }).ip, '2001:db8:1:2::/64')
+})
+
+test('DCR: loopback registrations share a global hourly cap below the unused-client ceiling', async () => {
+  const { db, data } = makeStore()
+  const now = Date.now()
+  const hour = Math.floor(now / 3600000)
+  data.set(`oauthRateLimits/dcr-loopback-${hour}`, { count: 99 })
+  assert.equal((await registerVia(db, { 'x-forwarded-for': '203.0.113.1' }, now)).statusCode, 201)
+  assert.equal((await registerVia(db, { 'x-forwarded-for': '203.0.113.2' }, now)).statusCode, 429,
+    'a fresh IP does not get past the global loopback cap')
+  assert.equal(data.has(`oauthRateLimits/dcr-ip-${createHash('sha256').update('203.0.113.2').digest('hex').slice(0, 16)}-${hour}`),
+    false, 'a refused registration counts nowhere')
+  assert.equal((await register(db, [CLAUDE], { ip: '203.0.113.2', now })).status, 201, 'hosted callbacks are unaffected')
+  assert.ok(24 * LIMITS.loopbackPerHour < LIMITS.unusedClients, 'loopback alone cannot fill the ceiling in its 24 h window')
 })
 
 test('authorize: stored requests are capped per IP per hour', async () => {
