@@ -33,7 +33,7 @@ service cloud.firestore {
     }
     
     // Members collection
-    // Profile fields: uid, displayName, email, verifiedEmail, photoURL, membershipType,
+    // Profile fields: uid, displayName, email, verifiedEmail, verifiedEmailAt, photoURL, membershipType,
     // phone (E.164, src/utils/phone.js), gender (optional, self-reported, for
     // aggregate SDG 5 reporting), bio, company, jobTitle, linkedIn, website,
     // preferences (object),
@@ -56,14 +56,31 @@ service cloud.firestore {
     }
 
     // Only the owner's verified Auth token can assert proof for an address.
-    // Keeping old proof is safe: the UI requires it to match the current email.
+    // Keeping old proof is safe: the UI requires it to match the current email
+    // and to carry verifiedEmailAt (below).
     // Admins may clear proof, but cannot verify someone else's typed address.
     function verifiedEmailAllowed(userId, before) {
       let verifiedEmail = request.resource.data.get('verifiedEmail', '');
       return verifiedEmail == before || verifiedEmail == '' ||
-             (isOwner(userId) && request.auth.token.get('email_verified', false) == true &&
-              verifiedEmail == request.auth.token.get('email', '') &&
-              verifiedEmail == request.resource.data.get('email', ''));
+             ownerProvesEmail(userId, verifiedEmail);
+    }
+
+    function ownerProvesEmail(userId, address) {
+      return address != '' && isOwner(userId) &&
+             request.auth.token.get('email_verified', false) == true &&
+             address == request.auth.token.get('email', '') &&
+             address == request.resource.data.get('email', '');
+    }
+
+    // verifiedEmailAt marks proof written under the rule above. Docs written
+    // before it (#339) could hold an unproven verifiedEmail, so the UI trusts
+    // only marked proof. A writer may keep or clear the marker; only fresh
+    // owner proof of the stored verifiedEmail can set it.
+    function verifiedEmailMarkerAllowed(userId, before) {
+      let at = request.resource.data.get('verifiedEmailAt', null);
+      return at == before || at == null ||
+             (at == request.time &&
+              ownerProvesEmail(userId, request.resource.data.get('verifiedEmail', '')));
     }
 
     // An owner writes phone as E.164 or empty. Unchanged always passes, so an
@@ -92,6 +109,7 @@ service cloud.firestore {
                        request.resource.data.get('membershipType', null) == 'member' &&
                        !('partnerId' in request.resource.data) &&
                        ownerEmailAllowed('') && verifiedEmailAllowed(userId, '') &&
+                       verifiedEmailMarkerAllowed(userId, null) &&
                        ownerPhoneAllowed('') && ownerGenderAllowed('');
       // Users can update their own profile (except membershipType and partnerId,
       // which they may not change or remove, and email, which follows their
@@ -101,6 +119,7 @@ service cloud.firestore {
                        request.resource.data.get('partnerId', null) == resource.data.get('partnerId', null) &&
                        ownerEmailAllowed(resource.data.get('email', '')) &&
                        verifiedEmailAllowed(userId, resource.data.get('verifiedEmail', '')) &&
+                       verifiedEmailMarkerAllowed(userId, resource.data.get('verifiedEmailAt', null)) &&
                        ownerPhoneAllowed(resource.data.get('phone', '')) &&
                        ownerGenderAllowed(resource.data.get('gender', ''));
       // Only admins can update membershipType or any member. A profile with no
@@ -108,7 +127,8 @@ service cloud.firestore {
       // edit its other fields.
       allow update: if isAdmin() &&
                        request.resource.data.get('membershipType', 'member') in ['member', 'admin'] &&
-                       verifiedEmailAllowed(userId, resource.data.get('verifiedEmail', ''));
+                       verifiedEmailAllowed(userId, resource.data.get('verifiedEmail', '')) &&
+                       verifiedEmailMarkerAllowed(userId, resource.data.get('verifiedEmailAt', null));
       // Only admins can delete members
       allow delete: if isAdmin();
     }
