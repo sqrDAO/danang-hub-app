@@ -24,10 +24,9 @@ import {
   addToWaitlist,
   removeFromWaitlist
 } from '../../services/events'
-import { getMember } from '../../services/members'
 import { getAmenities } from '../../services/amenities'
 import { uploadEventBanner } from '../../services/storage'
-import { editOwnEvent } from '../../services/functions'
+import { editOwnEvent, getEventOrganizer } from '../../services/functions'
 import { showToast } from '../../utils/toast'
 import { isPendingFor, pendingTargetId } from '../../utils/mutationTarget'
 import { promptPushOptInAfterSuccess } from '../../utils/pushOptInPrompt'
@@ -926,14 +925,15 @@ const useMemberEventInteractions = ({
     }
   }
 
-  const handleOpenHostModal = async (organizerId) => {
-    if (!organizerId) return
+  const handleOpenHostModal = async (event) => {
+    if (!event?.organizerId) return
     setHostModalMember(null)
     try {
-      const member = await getMember(organizerId)
+      const member = await getEventOrganizer(event.id)
       if (member) setHostModalMember(member)
     } catch (error) {
       console.warn('Failed to load organizer profile:', error)
+      showToast(t('toast.hostProfileFailed'), 'error')
     }
   }
 

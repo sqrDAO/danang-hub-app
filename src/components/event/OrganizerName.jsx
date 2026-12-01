@@ -3,7 +3,7 @@ const OrganizerName = ({ event, onShowHost, className }) => {
   const name = event.organizerDisplayName || event.organizerId
   if (!onShowHost) return name
   return (
-    <button type="button" className={className} onClick={() => onShowHost(event.organizerId)}>
+    <button type="button" className={className} onClick={() => onShowHost(event)}>
       {name}
     </button>
   )

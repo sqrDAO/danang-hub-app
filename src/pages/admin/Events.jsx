@@ -632,7 +632,7 @@ const AdminEvents = () => {
           event={detailEvent}
           onClose={() => setDetailEvent(null)}
           amenities={amenities}
-          onShowHost={(organizerId) => setHostModalMember(getOrganizer(organizerId))}
+          onShowHost={(hostEvent) => setHostModalMember(getOrganizer(hostEvent.organizerId))}
           onShowRegistrants={setRegistrantsEvent}
           view="admin"
         />

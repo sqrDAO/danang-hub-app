@@ -55,6 +55,7 @@ const {getTransporter} = require("./emailTransport");
 const {getPushTokens, decideMemberMarkers} = require("./pushTokens");
 
 const {nextRateLimitState} = require("./importRateLimit");
+const {getEventOrganizerProfile} = require("./eventOrganizer");
 
 initializeApp();
 
@@ -516,6 +517,10 @@ exports.reviewEvent = onCall(async (request) => {
     throw getEventError(error);
   }
 });
+
+// The host modal's organizer profile; access rules in eventOrganizer.js.
+exports.getEventOrganizer = onCall((request) => getEventOrganizerProfile(
+    db, request.auth && request.auth.uid, (request.data || {}).eventId));
 
 // Reserves import quota before fetching; event creation still requires submit.
 exports.importEventFromUrl = onCall(async (request) => {

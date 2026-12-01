@@ -5,7 +5,7 @@ import {
   assertSucceeds,
   initializeTestEnvironment
 } from '@firebase/rules-unit-testing'
-import { doc, setDoc, updateDoc } from 'firebase/firestore'
+import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore'
 
 const hasEmulator = Boolean(process.env.FIRESTORE_EMULATOR_HOST)
 const projectId = process.env.GCLOUD_PROJECT || 'danang-hub-member-profile-fields-rules'
@@ -72,5 +72,14 @@ if (!hasEmulator) {
   test('admins are not held to the owner checks', async () => {
     const adminDb = testEnv.authenticatedContext('admin-a').firestore()
     await assertSucceeds(updateDoc(doc(adminDb, 'members', 'member-a'), { phone: '0905 123 456' }))
+  })
+
+  // Organizer profiles reach members only through the getEventOrganizer
+  // callable (#328); the members collection itself stays owner/admin-only.
+  test('members cannot read another member profile directly', async () => {
+    const otherDb = testEnv.authenticatedContext('legacy-a').firestore()
+    await assertFails(getDoc(doc(otherDb, 'members', 'member-a')))
+    await assertFails(getDoc(doc(testEnv.unauthenticatedContext().firestore(), 'members', 'member-a')))
+    await assertSucceeds(getDoc(member('member-a')))
   })
 }
