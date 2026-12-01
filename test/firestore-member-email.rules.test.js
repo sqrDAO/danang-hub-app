@@ -5,7 +5,7 @@ import {
   assertSucceeds,
   initializeTestEnvironment
 } from '@firebase/rules-unit-testing'
-import { deleteField, doc, setDoc, updateDoc } from 'firebase/firestore'
+import { deleteField, doc, serverTimestamp, setDoc, Timestamp, updateDoc } from 'firebase/firestore'
 
 const hasEmulator = Boolean(process.env.FIRESTORE_EMULATOR_HOST)
 const projectId = process.env.GCLOUD_PROJECT || 'danang-hub-member-email-rules'
@@ -117,6 +117,50 @@ if (!hasEmulator) {
     await assertSucceeds(updateDoc(owner, { bio: 'still editable' }))
     await assertSucceeds(updateDoc(owner, { verifiedEmail: '' }))
     await assertFails(updateDoc(owner, { verifiedEmail: 'old@hub.dev' }))
+  })
+
+  test('verifiedEmailAt can be set only with fresh owner proof (#339)', async () => {
+    const at = serverTimestamp()
+    await seed('legacy-proof', { membershipType: 'member', email: 'l@hub.dev', verifiedEmail: 'l@hub.dev' })
+    const unverifiedOwner = doc(testEnv.authenticatedContext('legacy-proof', {
+      email: 'l@hub.dev', email_verified: false
+    }).firestore(), 'members', 'legacy-proof')
+    await assertFails(updateDoc(unverifiedOwner, { verifiedEmailAt: at }))
+    await assertFails(updateDoc(unverifiedOwner, { verifiedEmailAt: Timestamp.now() }))
+    await assertFails(updateDoc(doc(memberDb('admin-a', 'admin@hub.dev'), 'members', 'legacy-proof'), { verifiedEmailAt: at }))
+    await assertFails(updateDoc(member('legacy-proof', 'other@hub.dev'), { verifiedEmailAt: at }))
+    await assertFails(updateDoc(member('legacy-proof', 'l@hub.dev'), { verifiedEmailAt: Timestamp.now() }))
+    await assertSucceeds(updateDoc(member('legacy-proof', 'l@hub.dev'), { verifiedEmailAt: at }))
+  })
+
+  test('new proof may carry the marker on create and update', async () => {
+    await assertSucceeds(setDoc(member('new-marked', 'm@hub.dev'), {
+      membershipType: 'member', email: 'm@hub.dev', verifiedEmail: 'm@hub.dev', verifiedEmailAt: serverTimestamp()
+    }))
+    await assertFails(setDoc(member('new-marked-liar', 'n@hub.dev'), {
+      membershipType: 'member', email: 'n@hub.dev', verifiedEmail: '', verifiedEmailAt: serverTimestamp()
+    }))
+    await assertSucceeds(setDoc(member('new-unmarked', 'u2@hub.dev'), {
+      membershipType: 'member', email: 'u2@hub.dev', verifiedEmail: '', verifiedEmailAt: null
+    }))
+    await assertSucceeds(updateDoc(member('google-a', 'a@hub.dev'), {
+      verifiedEmail: 'a@hub.dev', verifiedEmailAt: serverTimestamp()
+    }))
+  })
+
+  test('writers keep or clear the marker without fresh proof', async () => {
+    await seed('marked', {
+      membershipType: 'member', email: 'k@hub.dev', verifiedEmail: 'k@hub.dev', verifiedEmailAt: Timestamp.now()
+    })
+    const owner = doc(testEnv.authenticatedContext('marked', {
+      email: 'k@hub.dev', email_verified: false
+    }).firestore(), 'members', 'marked')
+    await assertSucceeds(updateDoc(owner, { bio: 'kept' }))
+    await assertFails(updateDoc(owner, { verifiedEmailAt: Timestamp.now() }))
+    const admin = doc(memberDb('admin-a', 'admin@hub.dev'), 'members', 'marked')
+    await assertSucceeds(updateDoc(admin, { displayName: 'K' }))
+    await assertSucceeds(updateDoc(admin, { verifiedEmail: '', verifiedEmailAt: null }))
+    await assertSucceeds(updateDoc(owner, { verifiedEmailAt: deleteField() }))
   })
 
 }

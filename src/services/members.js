@@ -4,7 +4,8 @@ import {
   getDocs,
   getDoc,
   updateDoc,
-  deleteDoc
+  deleteDoc,
+  serverTimestamp
 } from 'firebase/firestore'
 import { db } from './firebase'
 import { getBookings } from './bookings'
@@ -12,7 +13,7 @@ import { LOCAL_DEV_MODE } from '../utils/localDevMode'
 import { getLocalMember, listLocalMembers, updateLocalMember } from './localDevStore'
 import { getEvents } from './events'
 import { compareMembersCreatedAt } from '../utils/memberSort'
-import { memberEmailFields } from '../utils/memberEmail'
+import { memberEmailFields, needsMemberEmailSync } from '../utils/memberEmail'
 
 const MEMBERS_COLLECTION = 'members'
 
@@ -48,11 +49,18 @@ export const updateMember = async (uid, data) => {
   })
 }
 
+// The fields an Auth sync writes. Rules accept verifiedEmailAt only as the
+// server time of a write carrying fresh proof, so it marks proof as current.
+export const memberEmailWrite = (user, profile = {}) => {
+  const fields = memberEmailFields(user, profile)
+  return { ...fields, verifiedEmailAt: fields.verifiedEmail ? serverTimestamp() : null }
+}
+
 // Do not hold sign-in on an offline Firestore write. Refresh the ID token so
 // rules see current Auth proof; other viewers stay conservative until it saves.
 export const syncMemberEmail = (user, profile) => {
-  const fields = memberEmailFields(user, profile)
-  if (profile.email === fields.email && profile.verifiedEmail === fields.verifiedEmail) return profile
+  if (!needsMemberEmailSync(profile, memberEmailFields(user, profile))) return profile
+  const fields = memberEmailWrite(user, profile)
   user.getIdToken(true)
     .then(() => updateMember(user.uid, fields))
     .catch((error) => console.warn('Unable to sync profile email verification:', error))

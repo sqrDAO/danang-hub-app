@@ -42,8 +42,13 @@ auto-creates `members/{uid}` on first login with `membershipType: 'member'`.
 Profile load and successful verification reload sync `email` and `verifiedEmail`.
 The ID token is refreshed before that background write; rules accept a new
 verified address only from its owner's verified Auth token. Contact displays
-require `verifiedEmail === email`, so changed addresses, wallet contact emails
-and legacy records without proof are unverified. No production backfill is run.
+require `verifiedEmail === email` plus a `verifiedEmailAt` marker, so changed
+addresses, wallet contact emails and legacy records without proof are
+unverified. Rules let only fresh owner proof set the marker (`request.time`);
+docs written before the rule guarded `verifiedEmail` lack it (#339). The sync
+re-marks proof on the owner's next sign-in, and the one-off
+`functions/scripts/check-verified-emails.cjs` (dry run by default) marks or
+clears every unmarked value against Firebase Auth.
 
 ### Wallet auth = custom-token flow — `src/services/walletAuth.js` + `functions/index.js`
 
@@ -319,7 +324,7 @@ client's `getFunctions(app, 'us-central1')` **must stay in sync**).
 
 | Collection | Read | Write |
 |---|---|---|
-| `members` | owner or admin | owner create/update (**cannot set or change `membershipType` or `partnerId`**); admin edits allowed; new `verifiedEmail` proof requires the owner's matching verified Auth token, even for admin writes; owner `phone` must be E.164, empty or unchanged, owner `gender` a listed value, empty or unchanged |
+| `members` | owner or admin | owner create/update (**cannot set or change `membershipType` or `partnerId`**); admin edits allowed; new `verifiedEmail` proof and its `verifiedEmailAt` marker require the owner's matching verified Auth token, even for admin writes; owner `phone` must be E.164, empty or unchanged, owner `gender` a listed value, empty or unchanged |
 | `partners` | any signed-in user | admin only |
 | `amenities` | public | admin only (`reservedForPartnerId` marks a partner's desk; see `bookings`) |
 | `bookings` | owner or admin | owner create (status `pending`; **a desk reserved for a partner takes bookings only from that partner's members**; none of the admin/server-written fields, `pd_*` ids, `partner-desk` plans or `partner_*` plan groups; `renewalOf` only on a `fixed-desk` day with a `planGroupId`); owner update **only `status` and `updatedAt`**, with `status` either unchanged or `cancelled` from `pending` (or from `approved` on a `fixed-desk`/`partner-desk` day); owner delete only while `pending`; admin anything |

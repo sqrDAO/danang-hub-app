@@ -95,6 +95,7 @@ export const buildLocalDevMembers = () => {
       displayName: 'Alice Nguyen',
       email: 'alice@dananghub.dev',
       verifiedEmail: 'alice@dananghub.dev',
+      verifiedEmailAt: '2026-11-21T00:00:00.000Z',
       photoURL: '',
       company: 'Solana Labs VN',
       jobTitle: 'Smart Contract Dev',

@@ -10,8 +10,7 @@ import {
 import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore'
 import { auth, db, googleProvider } from '../services/firebase'
 import { setAuthEmailLanguage } from '../services/emailVerification'
-import { syncMemberEmail } from '../services/members'
-import { memberEmailFields } from '../utils/memberEmail'
+import { memberEmailWrite, syncMemberEmail } from '../services/members'
 import i18n from '../i18n'
 import {
   signInWithEVMWallet as walletAuthSignInWithEVMWallet,
@@ -47,7 +46,7 @@ export const AuthProvider = ({ children }) => {
       const baseProfile = {
         uid: user.uid,
         displayName: user.displayName || '',
-        ...memberEmailFields(user),
+        ...memberEmailWrite(user),
         photoURL: user.photoURL || '',
         membershipType: 'member',
         preferences: {
