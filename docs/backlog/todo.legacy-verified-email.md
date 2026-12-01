@@ -31,6 +31,7 @@ trust only marked proof, and ship a script that confirms or clears every unmarke
 - [ ] With `--apply`, the script adds the marker where the Auth user is verified for that exact address.
 - [ ] With `--apply`, the script clears `verifiedEmail` and the marker where Auth does not confirm it.
 - [ ] With `--apply`, the script skips a profile that changed after it was read.
+- [ ] The script refuses to run when only one of Firestore and Auth is emulated.
 - [ ] NOT: nothing is run against production Firestore or Auth in this change.
 - [ ] NOT: no change to who receives system mail (it still reads only verified Auth emails).
 
@@ -43,5 +44,7 @@ trust only marked proof, and ship a script that confirms or clears every unmarke
 - regression: Profile and admin Members still show the verified/unverified label
 
 ## Notes
-After merge and rules deploy, a human runs the script on production: dry run first, then `--apply`.
-Until then, members verified since #243 who haven't signed in again show as unverified (safe direction).
+Order: deploy `firestore.rules` (with or before the client), then a human runs the script on production,
+dry run first, then `--apply`. Until it runs, members verified since #243 who haven't signed in again show
+as unverified, and a legacy doc whose owner wrote a `verifiedEmailAt` before the rules deploy would still
+show as verified; the script clears both cases it cannot confirm against Auth.

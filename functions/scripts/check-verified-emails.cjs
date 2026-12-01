@@ -19,7 +19,23 @@
 // GCLOUD_PROJECT overrides the project (e.g. a demo- project on emulators).
 
 const PROJECT_ID = process.env.GCLOUD_PROJECT || "danang-hub-app";
+const NOT_FOUND = 5;
 const FAILED_PRECONDITION = 9;
+
+// Firestore and Auth must both be emulated or both real: an emulated (empty)
+// Auth against real Firestore would classify every profile as "clear".
+const emulatorTarget = (env, projectId) => {
+  const firestore = Boolean(env.FIRESTORE_EMULATOR_HOST);
+  const auth = Boolean(env.FIREBASE_AUTH_EMULATOR_HOST);
+  if (firestore !== auth) {
+    throw new Error("Set both FIRESTORE_EMULATOR_HOST and " +
+      "FIREBASE_AUTH_EMULATOR_HOST, or neither.");
+  }
+  if (firestore && !projectId.startsWith("demo-")) {
+    throw new Error("On emulators, set GCLOUD_PROJECT to a demo- project.");
+  }
+  return firestore;
+};
 
 // What to do with one member, given its Auth user (null when none exists).
 const classifyMember = (data, authUser) => {
@@ -66,7 +82,10 @@ const applyFixes = async (planned, FieldValue) => {
           {lastUpdateTime: doc.updateTime});
       result.written += 1;
     } catch (error) {
-      if (error.code !== FAILED_PRECONDITION) throw error;
+      // Changed or deleted since the read: skip, recheck on a re-run.
+      if (error.code !== FAILED_PRECONDITION && error.code !== NOT_FOUND) {
+        throw error;
+      }
       result.skipped += 1;
     }
   }
@@ -78,7 +97,7 @@ const main = async () => {
   const {getAuth} = require("firebase-admin/auth");
   const {getFirestore, FieldValue} = require("firebase-admin/firestore");
   const apply = process.argv.includes("--apply");
-  const emulated = Boolean(process.env.FIRESTORE_EMULATOR_HOST);
+  const emulated = emulatorTarget(process.env, PROJECT_ID);
   initializeApp(emulated ? {projectId: PROJECT_ID} :
     {credential: applicationDefault(), projectId: PROJECT_ID});
 
@@ -104,14 +123,16 @@ const main = async () => {
   }
   const {written, skipped} = await applyFixes(fixes, FieldValue);
   console.log(`\nupdated ${written} profile(s); ` +
-    `skipped ${skipped} changed since read (re-run to recheck)`);
+    `skipped ${skipped} changed or deleted since read (re-run to recheck)`);
 };
 
 if (require.main === module) {
+  // Only the code and message: a full Firestore error can name members/<uid>.
   main().catch((error) => {
-    console.error(error);
+    console.error(`failed: ${error.code || ""} ${error.message || error}`
+        .replace(/members\/[^\s/]+/g, "members/<uid>"));
     process.exitCode = 1;
   });
 }
 
-module.exports = {classifyMember, tally};
+module.exports = {classifyMember, tally, emulatorTarget};
