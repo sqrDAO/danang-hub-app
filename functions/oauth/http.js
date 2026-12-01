@@ -5,6 +5,7 @@ const {
   protectedResourceMetadata, authorizationServerMetadata, DISCOVERY_ENABLED,
   CIMD_ADVERTISED,
 } = require("./config");
+const {clientIp} = require("./clientIp");
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -28,8 +29,14 @@ const errorPage = (message) => "<!doctype html><html lang=\"en\"><head>" +
   "<h1>Can't start sign-in</h1><p>" + escapeHtml(message) + "</p><p>Go " +
   "back to your AI app and add the Hub connector again.</p></body></html>";
 
-// Firebase Hosting sets fastly-client-ip; direct calls fall back to req.ip.
-const clientIp = (req) => req.headers["fastly-client-ip"] || req.ip;
+// Per-IP limits key on an address the caller cannot forge (./clientIp.js).
+// The source ("hosting" or "peer", never the address) is logged so a change
+// in Hosting's origin addresses shows up as hosted traffic keyed on "peer".
+const limitedIp = (req) => {
+  const {ip, source} = clientIp(req);
+  logger.info("oauth: client ip", {path: req.path, source});
+  return ip;
+};
 
 const sendResult = (res, result, cors) => {
   res.set({...(cors ? CORS : {}), ...(result.headers || {})});
@@ -50,10 +57,10 @@ const route = (db, req, now, {consent, fetchCimd}) => {
   const options = {now, headers: req.headers, fetchCimd};
   const handlers = {
     "POST /oauth/register": () => require("./register")
-        .registerClient(db, req.body, {ip: clientIp(req), now}),
+        .registerClient(db, req.body, {ip: limitedIp(req), now}),
     "GET /oauth/authorize": () => require("./authorize")
         .authorize(db, req.query, {now, cookie: req.headers.cookie,
-          fetchCimd}),
+          fetchCimd, ip: limitedIp(req)}),
     "POST /oauth/consent-action": () => require("./consent")
         .consentAction(consent(), req, now),
     "POST /oauth/token": () => require("./token")

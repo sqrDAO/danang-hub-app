@@ -35,6 +35,9 @@ const LIFETIME = {
 const LIMITS = {
   hostedPerHour: 500,
   loopbackPerIpHour: 10,
+  // Stored /oauth/authorize requests per client IP per hour. Members at the
+  // Hub share one address, so this is well above one person's retries.
+  authorizePerIpHour: 60,
   unusedClients: 5000,
   clientName: 64,
   redirectUris: 5,

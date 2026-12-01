@@ -178,6 +178,12 @@ connection anyway, and the page is the only phishing defense.
     in logs at 50 %), counted in `oauthRateLimits/dcr-hosted-<hour>`.
   - Registrations with a loopback redirect (Claude Code, local tools) are
     limited to 10 per IP per hour (`oauthRateLimits/dcr-ip-<ip hash>-<hour>`).
+  - "IP" here and for `/oauth/authorize` is `functions/oauth/clientIp.js`
+    (#327): `fastly-client-ip` only when the connection came from a Firebase
+    Hosting origin fetcher (the last `X-Forwarded-For` entry, appended by
+    Google's front end, is in Google's own non-Cloud ranges), otherwise that
+    last entry. The raw function URL is public, so `fastly-client-ip` and the
+    leading `X-Forwarded-For` entries (Express `req.ip`) are caller-supplied.
   - Unused clients expire: `expiresAt` is set to 1 day after registration and
     pushed to 30 days after each successful token exchange; Firestore TTL
     deletes the rest.
@@ -329,7 +335,7 @@ in the deploy runbook). README Firestore collections table updated.
 - Token theft: hashed storage, 1 h access tokens, rotating refresh with reuse detection, revocation in Profile.
 - Cross-resource token use: `aud` check; `dhm_` and `dha_` namespaces distinct.
 - Clickjacking consent: existing `frame-ancestors 'self'`.
-- DCR spam / Firestore cost: global cap for hosted callbacks, per-IP cap for loopback only, TTL expiry, unused-client ceiling, allowlist.
+- DCR spam / Firestore cost: global cap for hosted callbacks, per-IP cap for loopback only, TTL expiry, unused-client ceiling, allowlist. `/oauth/authorize` stores at most 60 requests per IP per hour (`oauthRateLimits/authz-ip-<ip hash>-<hour>`, 429 page after). Per-IP keys use the unforgeable peer unless the request came through Hosting (#327). Residual: a Google-operated fetcher that lets users set request headers (for example Apps Script) connects from the same Google ranges as Hosting and could still choose its `fastly-client-ip`.
 - CSRF on consent: approval needs the member's Firebase ID token in the POST body (a cross-site page cannot obtain it), the `Origin` must be `https://app.danangblockchainhub.com`, and the binding cookie is `SameSite=Lax`; the request is single use.
 - Consent link forwarding (found in phase 3 review): an attacker starts a sign-in from their own connector (for example their ChatGPT callback, which the allowlist accepts) and sends the member the `/oauth/consent?request=<id>` link; approving would send the code and the attacker's `state` to the attacker's callback. Mitigation: the request is bound to the browser that hit `/oauth/authorize` (HttpOnly `__session` cookie, SHA-256 on the request), and describe, approve and deny from any other browser fail with 403 without consuming the request. Sign-in and email verification inside the same browser keep the cookie. Residual: someone who controls a `danangblockchainhub.com` subdomain could toss a cookie (a `__Host-` name would stop that, but Hosting forwards only `__session`); and a verification link opened in another browser (for example the phone's mail app) lands there, so the member returns to the original tab.
 

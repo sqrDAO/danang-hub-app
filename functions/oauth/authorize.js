@@ -1,6 +1,6 @@
 // GET /oauth/authorize: validate, store the request, send the member to the
 // consent page. Nothing redirects before the client and redirect URI pass.
-const {ISSUER, RESOURCE, SCOPE, REQUEST_SCOPES, LIFETIME, LIMITS} =
+const {ISSUER, RESOURCE, SCOPE, REQUEST_SCOPES, HOUR, LIFETIME, LIMITS} =
   require("./config");
 const {sha256, randomHex, ts, expired, redirectMatches, CHALLENGE} =
   require("./util");
@@ -83,10 +83,23 @@ const requestError = (query) => {
 const cimdFields = (client) => client.cimd ?
   {cimd: true, clientName: client.clientName} : {};
 
+// Per-IP hourly bucket for stored requests (#327): each one is a Firestore
+// write that anyone can trigger with a public client_id.
+const requestLimit = (db, ip, now) => {
+  const hour = Math.floor(now / HOUR);
+  return {
+    ref: db.collection("oauthRateLimits").doc(
+        `authz-ip-${sha256(String(ip || "unknown")).slice(0, 16)}-${hour}`),
+    expiresAt: ts((hour + 2) * HOUR),
+    retryAfter: String(Math.ceil(((hour + 1) * HOUR - now) / 1000)),
+  };
+};
+
 // `cookie` is the request's Cookie header (browser binding, ./browser.js).
-// `fetchCimd` replaces fetch for CIMD documents (tests).
+// `fetchCimd` replaces fetch for CIMD documents (tests). `ip` is the client
+// address from ./clientIp.js that the hourly request limit keys on.
 const authorize = async (db, query, {now = Date.now(), cookie,
-  fetchCimd} = {}) => {
+  fetchCimd, ip} = {}) => {
   const q = query || {};
   const {client, error} = await resolveClient(db, q.client_id,
       {now, fetchCimd});
@@ -107,7 +120,12 @@ const authorize = async (db, query, {now = Date.now(), cookie,
   const id = randomHex(16);
   const browserId = readBrowserId(cookie) || randomHex(32);
   const ref = db.collection("oauthRequests").doc(id);
-  await db.runTransaction(async (tx) => {
+  const limit = requestLimit(db, ip, now);
+  const allowed = await db.runTransaction(async (tx) => {
+    const counter = (await tx.get(limit.ref)).data();
+    const count = (counter && counter.count) || 0;
+    if (count >= LIMITS.authorizePerIpHour) return false;
+    tx.set(limit.ref, {count: count + 1, expiresAt: limit.expiresAt});
     tx.set(ref, {
       clientId: q.client_id, redirectUri: q.redirect_uri,
       codeChallenge: q.code_challenge, resource: RESOURCE,
@@ -116,7 +134,12 @@ const authorize = async (db, query, {now = Date.now(), cookie,
       browserHash: sha256(browserId), ...cimdFields(client),
       createdAt: now, expiresAt: ts(now + LIFETIME.request),
     });
+    return true;
   });
+  if (!allowed) {
+    return {...errorPage("Too many sign-in attempts from this network; " +
+      "try again later.", 429), headers: {"Retry-After": limit.retryAfter}};
+  }
   return {status: 302, headers: {"Set-Cookie": browserCookie(browserId)},
     location: `${ISSUER}/oauth/consent?request=${id}`};
 };
