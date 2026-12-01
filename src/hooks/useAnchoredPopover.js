@@ -17,8 +17,11 @@ const fixedOrigin = (popover) => {
 // A top-layer popover ignores its DOM containing block, so it is placed from
 // the anchor's viewport rect. CSS reads these properties and keeps its own
 // offsets and breakpoints (the notification panel pins itself on phones).
-const placeFromAnchor = (anchor, popover, origin = fixedOrigin(popover)) => {
+// The fallback origin is measured on every call: the containing block scrolls
+// with the page, so an origin from the open would drift on scroll or rotation.
+const placeFromAnchor = (anchor, popover) => {
   if (!anchor?.isConnected) return
+  const origin = fixedOrigin(popover)
   const rect = anchor.getBoundingClientRect()
   popover.style.setProperty('--popover-top', `${rect.bottom - origin.top}px`)
   popover.style.setProperty('--popover-left', `${rect.left - origin.left}px`)
@@ -32,6 +35,14 @@ const followAnchor = (place) => {
   const targets = [[window, 'resize'], [document, 'scroll', true], [window.visualViewport, 'resize']]
   targets.forEach(([target, name, capture]) => target?.addEventListener(name, place, capture))
   return () => targets.forEach(([target, name, capture]) => target?.removeEventListener(name, place, capture))
+}
+
+// Places the open popover now and again on every scroll and resize; returns
+// the cleanup. Exported for tests.
+export const trackAnchor = (anchorRef, popover) => {
+  const place = () => placeFromAnchor(anchorRef.current, popover)
+  place()
+  return followAnchor(place)
 }
 
 // Mirrors a `popover` element's native open state into React (light dismiss
@@ -63,11 +74,7 @@ const useAnchoredPopover = (anchorRef, popoverRef) => {
   useEffect(() => {
     const popover = popoverRef.current
     if (!isOpen || !popover) return undefined
-    // measured once per open: the probe is a DOM write, too costly per scroll
-    const origin = fixedOrigin(popover)
-    const place = () => placeFromAnchor(anchorRef.current, popover, origin)
-    place()
-    return followAnchor(place)
+    return trackAnchor(anchorRef, popover)
   }, [isOpen, anchorRef, popoverRef])
 
   return isOpen

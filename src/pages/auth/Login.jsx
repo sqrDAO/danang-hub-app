@@ -132,7 +132,7 @@ const useWalletLogin = ({ loading, submitting, setSubmitting, signInWithEVMWalle
   const signIn = async (connect) => {
     if (submitting || loading) return
     await signInWithWallet({
-      pickers: [evm.pickerRef.current, solana.pickerRef.current],
+      closePickers: closeWalletPickers,
       connect,
       setSubmitting,
       setWalletError,

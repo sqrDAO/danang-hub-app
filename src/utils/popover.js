@@ -81,9 +81,12 @@ const lightDismiss = (doc, target) => {
     .forEach(el => setFallbackOpen(el, false, false))
 }
 
-// React's root listener runs first, so a handler that calls preventDefault()
-// (Login's wallet buttons open their picker after discovery) cancels the
-// toggle, as it does natively.
+// Native popovertarget acts after the click's dispatch, when every handler
+// has run, and ignores stopPropagation(). The fallback listens in capture, so
+// an ancestor that stops the click can't hide it, and acts in the next task,
+// so a handler that calls preventDefault() (Login's wallet buttons open their
+// picker after discovery) cancels the toggle. Not a microtask: on a real click
+// those run between listeners, before React's root handler.
 const invoke = (doc, event) => {
   const invoker = invokerOf(event.target)
   const target = invoker && doc.getElementById(invoker.getAttribute('popovertarget'))
@@ -96,10 +99,19 @@ const closeOnEscape = (doc, event) => {
   if (event.key === 'Escape') openFallbackPopovers(doc).forEach(hidePopover)
 }
 
-// Returns a cleanup; does nothing where the Popover API exists.
+// Returns a cleanup; does nothing where the Popover API exists. All listeners
+// are in capture so a stopPropagation() elsewhere can't break the fallback.
 export const installPopoverFallback = (doc = globalThis.document, supported = supportsPopover()) => {
   if (!doc || supported) return () => {}
   let downTarget = null
+  const pending = new Set()
+  const afterDispatch = (event) => {
+    const timer = setTimeout(() => {
+      pending.delete(timer)
+      invoke(doc, event)
+    }, 0)
+    pending.add(timer)
+  }
   const listeners = [
     ['pointerdown', event => { downTarget = event.target }],
     ['pointerup', () => {
@@ -107,9 +119,12 @@ export const installPopoverFallback = (doc = globalThis.document, supported = su
       downTarget = null
     }],
     ['pointercancel', () => { downTarget = null }],
-    ['click', event => invoke(doc, event)],
+    ['click', afterDispatch],
     ['keydown', event => closeOnEscape(doc, event)]
   ]
-  listeners.forEach(([type, listener]) => doc.addEventListener(type, listener))
-  return () => listeners.forEach(([type, listener]) => doc.removeEventListener(type, listener))
+  listeners.forEach(([type, listener]) => doc.addEventListener(type, listener, true))
+  return () => {
+    listeners.forEach(([type, listener]) => doc.removeEventListener(type, listener, true))
+    pending.forEach(clearTimeout)
+  }
 }

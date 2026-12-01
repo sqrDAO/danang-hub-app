@@ -33,22 +33,34 @@ class FakeDocument {
     return this.elements.filter(el => el.hasAttribute('popover') && el.hasAttribute('data-popover-open'))
   }
 
-  addEventListener(type, listener) {
-    this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener])
+  addEventListener(type, listener, capture = false) {
+    this.listeners.set(type, [...(this.listeners.get(type) ?? []), { listener, capture }])
   }
 
-  removeEventListener(type, listener) {
-    this.listeners.set(type, (this.listeners.get(type) ?? []).filter(l => l !== listener))
+  removeEventListener(type, listener, capture = false) {
+    this.listeners.set(type, (this.listeners.get(type) ?? [])
+      .filter(l => l.listener !== listener || l.capture !== capture))
   }
 
   listenerCount() {
     return [...this.listeners.values()].reduce((sum, list) => sum + list.length, 0)
   }
 
-  // A click as the document listener sees it, after React's root handlers
-  fire(type, target, { key, defaultPrevented = false } = {}) {
-    const event = { type, target, key, defaultPrevented }
-    ;(this.listeners.get(type) ?? []).forEach(listener => listener(event))
+  // Dispatch as document sees it: its capture listeners, then `ancestor`
+  // (React's root handler, which may preventDefault or stopPropagation),
+  // then its bubble listeners unless propagation stopped.
+  fire(type, target, { key, ancestor } = {}) {
+    const event = {
+      type, target, key, defaultPrevented: false, stopped: false,
+      preventDefault() { this.defaultPrevented = true },
+      stopPropagation() { this.stopped = true }
+    }
+    const run = capture => (this.listeners.get(type) ?? [])
+      .filter(l => l.capture === capture)
+      .forEach(l => l.listener(event))
+    run(true)
+    ancestor?.(event)
+    if (!event.stopped) run(false)
   }
 }
 
@@ -92,6 +104,13 @@ class FakeElement extends EventTarget {
 const press = (doc, target) => {
   doc.fire('pointerdown', target)
   doc.fire('pointerup', target)
+}
+
+// The fallback toggles after the click's dispatch, in the next task
+const nextTask = () => new Promise(resolve => setTimeout(resolve, 0))
+const click = async (doc, target, init) => {
+  doc.fire('click', target, init)
+  await nextTask()
 }
 
 // Mirrors useAnchoredPopover: React state follows the toggle event.
@@ -165,7 +184,7 @@ test('wallet sign-in reaches connect() without the Popover API, open picker or n
   showPopover(evmPicker)
   const calls = []
   await signInWithWallet({
-    pickers: [evmPicker, solanaPicker],
+    closePickers: () => [evmPicker, solanaPicker].forEach(hidePopover),
     connect: async () => calls.push('connect'),
     setSubmitting: value => calls.push(`submitting:${value}`),
     setWalletError: value => calls.push(`error:${value}`),
@@ -178,7 +197,7 @@ test('wallet sign-in reaches connect() without the Popover API, open picker or n
 test('wallet sign-in still reports a failed connect()', async () => {
   const errors = []
   await signInWithWallet({
-    pickers: [null, null],
+    closePickers: () => [null, null].forEach(hidePopover),
     connect: async () => { throw Object.assign(new Error('nope'), { code: 4001 }) },
     setSubmitting: () => {},
     setWalletError: value => errors.push(value),
@@ -187,86 +206,103 @@ test('wallet sign-in still reports a failed connect()', async () => {
   assert.deepEqual(errors, ['', 'code 4001'])
 })
 
-test('header menu opens from its popovertarget button and closes on a second click', () => {
+test('header menu opens from its popovertarget button and closes on a second click', async () => {
   const { doc, menu, avatar, uninstall } = setupHeader()
   const state = trackOpen(menu)
   press(doc, avatar)
-  doc.fire('click', avatar)
+  await click(doc, avatar)
   assert.equal(state.open, true)
   press(doc, avatar)
-  doc.fire('click', avatar)
+  await click(doc, avatar)
   assert.equal(state.open, false)
   uninstall()
   assert.equal(doc.listenerCount(), 0)
 })
 
-test('notification bell opens, and opening it closes the user menu', () => {
+test('notification bell opens, and opening it closes the user menu', async () => {
   const { doc, menu, bell, menuButton, bellButton } = setupHeader()
   const menuState = trackOpen(menu)
   const bellState = trackOpen(bell)
-  doc.fire('click', menuButton)
-  doc.fire('click', bellButton) // keyboard activation: no pointerdown
+  await click(doc, menuButton)
+  await click(doc, bellButton) // keyboard activation: no pointerdown
   assert.equal(bellState.open, true)
   assert.equal(menuState.open, false)
-  doc.fire('click', bellButton)
+  await click(doc, bellButton)
   assert.equal(bellState.open, false)
 })
 
-test('a click inside the menu keeps it open; outside or Esc closes it', () => {
+test('a click inside the menu keeps it open; outside or Esc closes it', async () => {
   const { doc, page, menu, menuButton, menuItem } = setupHeader()
-  doc.fire('click', menuButton)
+  await click(doc, menuButton)
   press(doc, menuItem)
   assert.equal(isPopoverOpen(menu), true)
   press(doc, page)
   assert.equal(isPopoverOpen(menu), false)
-  doc.fire('click', menuButton)
+  await click(doc, menuButton)
   doc.fire('keydown', page, { key: 'Enter' })
   assert.equal(isPopoverOpen(menu), true)
   doc.fire('keydown', page, { key: 'Escape' })
   assert.equal(isPopoverOpen(menu), false)
 })
 
-test('a scroll that starts outside (pointercancel) keeps the menu open', () => {
+test('a scroll that starts outside (pointercancel) keeps the menu open', async () => {
   const { doc, page, menu, menuButton } = setupHeader()
-  doc.fire('click', menuButton)
+  await click(doc, menuButton)
   doc.fire('pointerdown', page)
   doc.fire('pointercancel', page)
   doc.fire('pointerup', page)
   assert.equal(isPopoverOpen(menu), true)
 })
 
-test('light dismiss leaves focus where it is, as natively', () => {
+test('light dismiss leaves focus where it is, as natively', async () => {
   const { doc, page, menu, menuButton, menuItem } = setupHeader()
-  doc.fire('click', menuButton)
+  await click(doc, menuButton)
   menuItem.focus()
   press(doc, page)
   assert.equal(isPopoverOpen(menu), false)
   assert.equal(doc.activeElement, menuItem)
 })
 
-test('closing returns focus to the invoker only when focus was inside', () => {
+test('closing returns focus to the invoker only when focus was inside', async () => {
   const { doc, page, menu, menuButton, menuItem } = setupHeader()
-  doc.fire('click', menuButton)
+  await click(doc, menuButton)
   menuItem.focus()
   doc.fire('keydown', page, { key: 'Escape' })
   assert.equal(doc.activeElement, menuButton)
-  doc.fire('click', menuButton)
+  await click(doc, menuButton)
   page.focus()
   hidePopover(menu)
   assert.equal(doc.activeElement, page)
 })
 
-test('a prevented click (Login wallet button) does not toggle its picker', () => {
+test('a click prevented by a later handler (Login wallet button) does not toggle its picker', async () => {
   const doc = new FakeDocument()
   const button = doc.create({ popovertarget: 'evm' })
   const picker = doc.create({ id: 'evm', popover: 'auto' })
   installPopoverFallback(doc, false)
-  doc.fire('click', button, { defaultPrevented: true })
+  // React's root handler runs after the fallback's capture listener
+  await click(doc, button, { ancestor: event => event.preventDefault() })
   assert.equal(isPopoverOpen(picker), false)
   // the handler opens it after discovery; a pointerdown on its button keeps it
   showPopover(picker, button)
   press(doc, button)
   assert.equal(isPopoverOpen(picker), true)
+})
+
+test('an ancestor that stops the click does not break popovertarget', async () => {
+  const { doc, menu, menuButton, uninstall } = setupHeader()
+  await click(doc, menuButton, { ancestor: event => event.stopPropagation() })
+  assert.equal(isPopoverOpen(menu), true)
+  uninstall()
+  assert.equal(doc.listenerCount(), 0)
+})
+
+test('uninstalling cancels a toggle still waiting for its click to finish', async () => {
+  const { doc, menu, menuButton, uninstall } = setupHeader()
+  doc.fire('click', menuButton)
+  uninstall()
+  await nextTask()
+  assert.equal(isPopoverOpen(menu), false)
 })
 
 test('manual popovers are left alone by light dismiss and Esc', () => {
