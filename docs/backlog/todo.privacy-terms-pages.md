@@ -9,6 +9,7 @@ The ChatGPT app directory (#323) and the Solana dApp Store (#324) both require p
 - `src/pages/legal/LegalPage.css` (new) — page-scoped reading layout
 - `src/App.jsx` (edited) — lazy `/privacy` and `/terms` routes outside `ProtectedRoute`
 - `src/components/Footer.jsx` (edited) — "Legal" link group
+- `src/components/Header.jsx` (edited) — public Amenities/Events anchors lead to Home's sections from other public pages
 - `src/pages/auth/Login.jsx`, `src/pages/auth/Login.css` (edited) — Privacy and Terms links under the sign-in card
 - `src/locales/en.json`, `src/locales/vi.json` (edited) — `legal.*` content, footer and login link labels
 - `README.md` (edited) — feature list mentions the two pages
@@ -22,6 +23,7 @@ The ChatGPT app directory (#323) and the Solana dApp Store (#324) both require p
 - [ ] Both routes are lazy-loaded chunks.
 - [ ] The footer links to both pages.
 - [ ] The login page links to both pages.
+- [ ] On `/privacy` and `/terms`, the header's Amenities and Events links go to those sections on `/`.
 - [ ] Every data practice the privacy policy states is traceable to code, rules or config in this repo.
 - [ ] NOT: a consent checkbox or "by signing up you agree" gate on sign-up.
 - [ ] NOT: any change to data collection, rules or functions.

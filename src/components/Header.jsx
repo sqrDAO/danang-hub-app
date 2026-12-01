@@ -69,6 +69,9 @@ const NavLink = ({ to, isActive, children }) => {
   )
 }
 
+// Home's section anchors; other public pages (/privacy, /terms) go to Home first.
+const sectionHref = (location, hash) => (location.pathname === '/' ? hash : `/${hash}`)
+
 const PublicNavItems = ({ location, isSectionActive, currentUser, checkAdmin, t }) => (
   <>
     <li>
@@ -87,7 +90,7 @@ const PublicNavItems = ({ location, isSectionActive, currentUser, checkAdmin, t 
     </li>
     <li>
       <a
-        href="#amenities"
+        href={sectionHref(location, '#amenities')}
         className={isSectionActive('#amenities') ? 'active' : ''}
       >
         {t('nav.amenities')}
@@ -95,7 +98,7 @@ const PublicNavItems = ({ location, isSectionActive, currentUser, checkAdmin, t 
     </li>
     <li>
       <a
-        href="#events"
+        href={sectionHref(location, '#events')}
         className={isSectionActive('#events') ? 'active' : ''}
       >
         {t('nav.events')}

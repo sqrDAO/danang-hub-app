@@ -167,7 +167,10 @@
     "calendar": "Lịch",
     "copyright": "© {{year}} sqrDAO. Bảo lưu mọi quyền.",
     "version": "Phiên bản {{version}}",
-    "builtAt": "Bản dựng lúc {{date}}"
+    "builtAt": "Bản dựng lúc {{date}}",
+    "legal": "Pháp lý",
+    "privacy": "Chính sách quyền riêng tư",
+    "terms": "Điều khoản sử dụng"
   },
   "auth": {
     "welcomeBack": "Chào mừng trở lại",
@@ -226,7 +229,9 @@
       "resetInvalidEmail": "Địa chỉ email không hợp lệ.",
       "resetTooManyRequests": "Quá nhiều yêu cầu. Vui lòng thử lại sau.",
       "resetGeneric": "Không thể gửi email đặt lại. Vui lòng thử lại."
-    }
+    },
+    "privacy": "Chính sách quyền riêng tư",
+    "terms": "Điều khoản sử dụng"
   },
   "authPrompt": {
     "title": "Yêu cầu đăng nhập",
@@ -1012,6 +1017,223 @@
       "failed": "Không thể hoàn tất yêu cầu. Kiểm tra kết nối rồi thử lại.",
       "signIn": "Phiên đăng nhập đã kết thúc. Đăng nhập lại để tiếp tục.",
       "unverified": "Hãy xác minh email trước."
+    }
+  },
+  "legal": {
+    "effectiveDate": "Ngày hiệu lực: {{date}}",
+    "contact": "Câu hỏi hoặc yêu cầu:",
+    "seeAlsoTerms": "Xem Điều khoản sử dụng",
+    "seeAlsoPrivacy": "Xem Chính sách quyền riêng tư",
+    "privacy": {
+      "title": "Chính sách quyền riêng tư",
+      "intro": [
+        "Chính sách này giải thích cổng thành viên Da Nang Blockchain Hub tại app.danangblockchainhub.com (“ứng dụng”) thu thập gì, vì sao, lưu ở đâu, ai có thể xem, và cách bạn xem, sửa hoặc xóa dữ liệu đó. Ứng dụng và Da Nang Blockchain Hub (“Hub”, “chúng tôi”) do sqrDAO vận hành.",
+        "Ứng dụng không dùng công cụ phân tích hay theo dõi quảng cáo, không nhận thanh toán, và chúng tôi không bán dữ liệu của bạn."
+      ],
+      "sections": [
+        {
+          "heading": "Chúng tôi thu thập gì",
+          "paragraphs": [
+            "Chúng tôi thu thập những gì bạn cung cấp và những gì ứng dụng cần để hoạt động:"
+          ],
+          "items": [
+            {
+              "term": "Đăng nhập.",
+              "text": "Tùy cách bạn đăng nhập: địa chỉ email (mật khẩu do Firebase Authentication xử lý, ứng dụng không bao giờ lưu mật khẩu), tên, email và ảnh tài khoản Google của bạn, hoặc địa chỉ ví Ethereum hay Solana. Chúng tôi cũng ghi nhận email của bạn đã được xác minh hay chưa."
+            },
+            {
+              "term": "Hồ sơ.",
+              "text": "Tên, công ty và chức danh, cần có trước khi bạn đặt chỗ hoặc tạo sự kiện; và nếu bạn muốn, số điện thoại, giới thiệu, LinkedIn, website và ảnh đại diện. Tài khoản ví có thể thêm email liên hệ."
+            },
+            {
+              "term": "Giới tính (không bắt buộc).",
+              "text": "Do bạn tự khai, có lựa chọn “không muốn trả lời”. Quản trị viên Hub có thể xem, thông tin này chỉ được báo cáo dưới dạng tổng hợp cho báo cáo cân bằng giới của Hub (Mục tiêu Phát triển Bền vững số 5 của Liên Hợp Quốc), và không bao giờ hiển thị cho thành viên khác."
+            },
+            {
+              "term": "Đặt chỗ.",
+              "text": "Tiện ích, ngày giờ, trạng thái, gói bàn và gia hạn, giờ check-in và check-out, lý do khi lượt đặt bị hủy hoặc từ chối, và lượt đặt được tạo trong ứng dụng hay qua ứng dụng AI."
+            },
+            {
+              "term": "Sự kiện.",
+              "text": "Sự kiện bạn gửi (tiêu đề, mô tả, ngày giờ, sức chứa, dự án tổ chức, liên kết sự kiện, ảnh bìa và địa điểm yêu cầu), trạng thái duyệt và lý do từ chối nếu có, cùng các sự kiện bạn đăng ký hoặc vào danh sách chờ."
+            },
+            {
+              "term": "Thông báo và cài đặt.",
+              "text": "Thông báo trong ứng dụng chúng tôi gửi cho bạn và việc bạn đã đọc chưa, cài đặt nhắc nhở sự kiện và thông báo đẩy, và ngôn ngữ ứng dụng của bạn."
+            },
+            {
+              "term": "Thông báo đẩy.",
+              "text": "Nếu bạn bật, một mã Firebase Cloud Messaging cho mỗi điện thoại bạn bật, cùng một mã thiết bị ngẫu nhiên lưu trên điện thoại đó."
+            },
+            {
+              "term": "Ứng dụng AI đã kết nối.",
+              "text": "Nếu bạn kết nối một ứng dụng AI như ChatGPT, Claude hoặc Codex, hoặc tạo mã truy cập cá nhân: tên và địa chỉ trả về của ứng dụng, thời điểm bạn kết nối và lần dùng gần nhất, và các mã truy cập của nó. Mã truy cập chỉ được lưu dưới dạng băm an toàn, không bao giờ ở dạng đọc được."
+            },
+            {
+              "term": "Bảo mật và vận hành.",
+              "text": "Mã thử thách dùng một lần cho đăng nhập bằng ví; bộ đếm giới hạn số lần đăng nhập ứng dụng AI, số yêu cầu và lượt đặt qua ứng dụng AI, và số lần nhập sự kiện (với đăng nhập ứng dụng AI, bộ đếm dùng một đoạn băm rút gọn của địa chỉ IP, không phải chính địa chỉ đó); và nhật ký máy chủ và nhật ký yêu cầu, ghi lại địa chỉ IP và tên trình duyệt hoặc ứng dụng (user agent) của các yêu cầu gửi tới máy chủ, và có thể gồm mã tài khoản của bạn cùng địa chỉ nhận email."
+            }
+          ]
+        },
+        {
+          "heading": "Chúng tôi dùng dữ liệu để làm gì",
+          "items": [
+            "Để tạo tài khoản, đăng nhập và giữ an toàn cho tài khoản của bạn.",
+            "Để kiểm tra chỗ trống, nhận và quản lý lượt đặt, áp dụng giới hạn giờ bàn hằng tháng, vận hành gói bàn và bàn đối tác, và tự động check-out khi lượt đặt kết thúc.",
+            "Để duyệt và công bố sự kiện, quản lý đăng ký và danh sách chờ.",
+            "Để thông báo cho bạn: thông báo trong ứng dụng; thông báo đẩy nếu bạn bật; nhắc nhở khoảng 24 giờ trước sự kiện trừ khi bạn tắt nhắc nhở; và email tới địa chỉ đã xác minh khi sự kiện bạn gửi được duyệt hoặc bị từ chối. Firebase cũng gửi email để bạn xác minh địa chỉ hoặc đặt lại mật khẩu.",
+            "Để gắn thành viên với bàn của tổ chức đối tác; quản trị viên Hub làm việc này dựa trên công ty trong hồ sơ của bạn.",
+            "Để ứng dụng AI bạn kết nối thao tác thay bạn, trong phạm vi các công cụ nêu trong Điều khoản sử dụng.",
+            "Để chống lạm dụng, ví dụ giới hạn số lần thử đăng nhập, đặt chỗ và nhập sự kiện."
+          ]
+        },
+        {
+          "heading": "Ai có thể xem thông tin của bạn",
+          "items": [
+            {
+              "term": "Quản trị viên Hub.",
+              "text": "Nhân sự Hub có tài khoản quản trị có thể xem mọi hồ sơ, lượt đặt và sự kiện, kể cả thông tin liên hệ của người đăng ký sự kiện, để vận hành Hub."
+            },
+            {
+              "term": "Thành viên khác.",
+              "text": "Nếu bạn tổ chức một sự kiện đã được duyệt, thành viên đã đăng nhập có thể mở hồ sơ người tổ chức của bạn: tên, ảnh, loại thành viên, chức danh, công ty, giới thiệu, LinkedIn, website, email và số điện thoại. Khi bạn đặt chỗ, thành viên khác chỉ thấy khung giờ đã có người đặt, không thấy ai đặt."
+            },
+            {
+              "term": "Bất kỳ ai.",
+              "text": "Thông tin sự kiện là công khai: ứng dụng hiển thị sự kiện đã duyệt cho mọi người, và dữ liệu sự kiện đã gửi, gồm tên và ảnh người tổ chức, có thể được đọc mà không cần đăng nhập. Sự kiện ghi người đăng ký và người trong danh sách chờ bằng mã tài khoản; với tài khoản ví, mã này chứa địa chỉ ví. Ảnh bạn tải lên (ảnh đại diện, ảnh bìa sự kiện) có thể được mở bởi bất kỳ ai có liên kết."
+            }
+          ]
+        },
+        {
+          "heading": "Dịch vụ xử lý dữ liệu của bạn",
+          "paragraphs": [
+            "Chúng tôi dùng các dịch vụ sau để vận hành ứng dụng. Ứng dụng AI chỉ nhận dữ liệu khi bạn kết nối chúng."
+          ],
+          "items": [
+            {
+              "term": "Google Firebase và Google Cloud.",
+              "text": "Đăng nhập (kể cả đăng nhập bằng Google), cơ sở dữ liệu, hàm máy chủ, lưu trữ tệp, lưu trữ trang web, gửi thông báo đẩy (Firebase Cloud Messaging) và nhật ký máy chủ. Trình duyệt của bạn cũng tải phông chữ từ Google Fonts."
+            },
+            {
+              "term": "Lark (Larksuite).",
+              "text": "Gửi email về trạng thái sự kiện."
+            },
+            {
+              "term": "Ứng dụng AI bạn kết nối.",
+              "text": "OpenAI (ChatGPT, Codex), Anthropic (Claude), hoặc bất kỳ ứng dụng nào bạn đưa mã cá nhân, nhận những gì công cụ trả về: tiện ích và chỗ trống, số giờ bàn còn lại, lượt đặt của bạn, và sự kiện sắp tới của Hub kèm việc bạn đã đăng ký chưa. Ứng dụng đó xử lý dữ liệu theo chính sách quyền riêng tư của riêng nó. Ứng dụng chỉ có quyền truy cập sau khi bạn cho phép, và bạn có thể ngắt kết nối bất cứ lúc nào."
+            },
+            {
+              "term": "Nền tảng sự kiện.",
+              "text": "Khi bạn dán liên kết Luma, Meetup hoặc Eventbrite để nhập sự kiện, máy chủ của chúng tôi tải trang công khai đó và trình duyệt của bạn tải ảnh bìa từ nền tảng đó."
+            },
+            {
+              "term": "Liên kết liên hệ.",
+              "text": "Các nút WhatsApp, Telegram và Facebook mở các dịch vụ đó, vốn có chính sách riêng."
+            }
+          ]
+        },
+        {
+          "heading": "Dữ liệu của bạn được lưu ở đâu",
+          "paragraphs": [
+            "Dữ liệu của bạn được lưu trên Google Cloud. Cơ sở dữ liệu đặt tại Singapore (asia-southeast1) và hàm máy chủ chạy tại Hoa Kỳ (us-central1), nên dữ liệu của bạn được xử lý ở cả hai nước, bên ngoài Việt Nam. Ảnh tải lên được lưu trong Firebase Storage."
+          ]
+        },
+        {
+          "heading": "Chúng tôi lưu giữ bao lâu",
+          "items": [
+            "Hồ sơ, lượt đặt, sự kiện và thông báo của bạn được giữ khi tài khoản còn tồn tại. Hiện chưa có thời hạn tự động xóa cho chúng. Nếu bạn yêu cầu xóa tài khoản, đội ngũ Hub sẽ xóa thủ công.",
+            "Mã thử thách đăng nhập bằng ví hết hạn sau 5 phút. Mã đã dùng bị xóa ngay; mã chưa dùng vẫn được lưu cùng địa chỉ ví của bạn.",
+            "Mã truy cập của ứng dụng AI hết hạn sau 1 giờ, mã làm mới hết hạn sau 30 ngày nếu không được gia hạn qua việc sử dụng; mỗi kết nối ứng dụng kết thúc sau tối đa 90 ngày. Mã truy cập cá nhân hết hạn sau 90 ngày. Ngắt kết nối ứng dụng hoặc thu hồi mã sẽ chấm dứt quyền truy cập ngay.",
+            "Mã thông báo đẩy của một điện thoại bị xóa khi bạn tắt thông báo đẩy trên điện thoại đó, đăng xuất ở đó, hoặc khi mã hết hiệu lực.",
+            "Bộ đếm giới hạn đếm trong từng phút, từng giờ hoặc từng ngày (theo giờ Hub); các bộ đếm gắn với tài khoản của bạn được giữ lại và đặt lại mỗi kỳ. Nhật ký máy chủ được giữ trong một thời gian giới hạn theo chế độ lưu nhật ký của Google Cloud."
+          ]
+        },
+        {
+          "heading": "Lựa chọn và quyền của bạn",
+          "items": [
+            "Xem và sửa hồ sơ trên trang Hồ sơ bất cứ lúc nào. Nếu bạn đăng nhập bằng email hoặc Google, email trong hồ sơ theo email đăng nhập.",
+            "Tắt thông báo đẩy và nhắc nhở sự kiện trên trang Hồ sơ.",
+            "Ngắt kết nối ứng dụng AI và thu hồi mã truy cập cá nhân tại Hồ sơ → Đặt chỗ qua trợ lý AI.",
+            "Gửi email cho chúng tôi để yêu cầu bản sao dữ liệu, hoặc yêu cầu xóa tài khoản và dữ liệu cá nhân.",
+            "Trình duyệt của bạn lưu cài đặt giao diện, ngôn ngữ và thông báo đẩy, và Firebase lưu phiên đăng nhập ở đó. Khi một ứng dụng AI xin kết nối, một cookie ngắn hạn được đặt chỉ cho bước đăng nhập đó. Chúng tôi không dùng cookie theo dõi. Xóa dữ liệu trình duyệt sẽ xóa tất cả những thứ này."
+          ]
+        },
+        {
+          "heading": "Thay đổi chính sách",
+          "paragraphs": [
+            "Nếu thay đổi chính sách này, chúng tôi sẽ đăng phiên bản mới trên trang này và cập nhật ngày hiệu lực."
+          ]
+        }
+      ]
+    },
+    "terms": {
+      "title": "Điều khoản sử dụng",
+      "intro": [
+        "Các điều khoản này áp dụng khi bạn dùng cổng thành viên Da Nang Blockchain Hub tại app.danangblockchainhub.com (“ứng dụng”), do sqrDAO vận hành cho Da Nang Blockchain Hub (“Hub”, “chúng tôi”). Khi dùng ứng dụng, bạn chấp nhận các điều khoản này. Chính sách quyền riêng tư giải thích cách chúng tôi xử lý dữ liệu của bạn."
+      ],
+      "sections": [
+        {
+          "heading": "Dịch vụ",
+          "paragraphs": [
+            "Ứng dụng cho phép thành viên Hub đặt bàn, phòng và các tiện ích khác, gửi và đăng ký sự kiện, nhận thông báo và, nếu muốn, để ứng dụng AI đặt chỗ thay mình. Tính năng và giờ mở cửa của Hub có thể thay đổi."
+          ]
+        },
+        {
+          "heading": "Tài khoản của bạn",
+          "items": [
+            "Bạn có thể đăng nhập bằng Google, bằng email và mật khẩu, hoặc bằng ví Ethereum hay Solana. Tài khoản đăng ký bằng email mới phải xác minh email trước.",
+            "Trước khi đặt chỗ hoặc tạo sự kiện, hồ sơ cần có tên, công ty và chức danh của bạn. Hãy giữ thông tin chính xác.",
+            "Hãy giữ an toàn phương thức đăng nhập, ví và mã truy cập. Bạn chịu trách nhiệm về những gì được thực hiện bằng tài khoản của mình, kể cả bởi ứng dụng AI và mã truy cập bạn cấp quyền.",
+            "Quản trị viên Hub phân vai trò và có thể sửa hoặc xóa hồ sơ thành viên."
+          ]
+        },
+        {
+          "heading": "Đặt chỗ",
+          "items": [
+            "Lượt đặt là một yêu cầu. Lượt đặt ở trạng thái chờ duyệt cho đến khi Hub duyệt; lượt đặt một bàn còn trống có thể được duyệt tự động.",
+            "Lượt đặt phải nằm trong giờ và ngày mở cửa của tiện ích. Hub không nhận đặt chỗ vào các ngày nghỉ lễ và ngày đóng cửa đã thông báo.",
+            "Bạn có thể đặt tối đa 40 giờ bàn thông thường mỗi tháng (theo giờ Hub). Lượt đặt vượt giới hạn sẽ bị hủy. Ngày của gói Bàn cố định và Bàn đối tác không tính vào giới hạn này.",
+            "Bạn có thể tự hủy lượt đặt đang chờ duyệt, hủy cả gói Bàn cố định, và hủy từng ngày Bàn đối tác. Để thay đổi lượt đặt đã duyệt khác, hãy liên hệ Hub.",
+            "Lượt đặt được tự động check-out sau khi kết thúc.",
+            "Hub có thể duyệt, từ chối hoặc hủy lượt đặt, ví dụ khi khung giờ không còn trống hoặc khi các điều khoản này không được tuân thủ.",
+            "Tại Hub, hãy tuân theo Hướng dẫn không gian cộng đồng có liên kết ở cuối mỗi trang."
+          ]
+        },
+        {
+          "heading": "Sự kiện",
+          "items": [
+            "Hub duyệt các sự kiện bạn gửi và có thể chấp thuận hoặc từ chối. Sửa một sự kiện đã duyệt sẽ đưa sự kiện về trạng thái chờ duyệt.",
+            "Gửi sự kiện không có nghĩa là đã đặt địa điểm của Hub; Hub sẽ trao đổi trực tiếp với bạn về không gian và cách bố trí.",
+            "Thông tin sự kiện đã duyệt là công khai, và thành viên đã đăng nhập có thể xem hồ sơ người tổ chức của bạn, kể cả thông tin liên hệ (xem Chính sách quyền riêng tư).",
+            "Chỉ gửi nội dung và hình ảnh chính xác, hợp pháp và bạn có quyền sử dụng.",
+            "Hãy tuân theo Hướng dẫn sự kiện có liên kết ở cuối mỗi trang. Hub có thể gỡ sự kiện không tuân thủ."
+          ]
+        },
+        {
+          "heading": "Ứng dụng AI và mã truy cập",
+          "items": [
+            "Kết nối ứng dụng AI là không bắt buộc. Ứng dụng có thể liệt kê tiện ích và lượt đặt của bạn, kiểm tra chỗ trống, xem số giờ bàn còn lại, tạo và hủy lượt đặt đang chờ duyệt của bạn, và liệt kê sự kiện sắp tới. Ứng dụng không thể đăng ký sự kiện thay bạn, quản lý gói bàn hay thực hiện thao tác quản trị.",
+            "Ứng dụng AI có thể sai. Hãy kiểm tra những gì ứng dụng sắp đặt; lượt đặt do ứng dụng tạo là của bạn.",
+            "Có giới hạn: 60 yêu cầu mỗi phút, và qua ứng dụng AI tối đa 5 lượt đặt không phải bàn đang chờ duyệt và 20 lượt đặt mới mỗi ngày (theo giờ Hub).",
+            "Bạn có thể ngắt kết nối ứng dụng hoặc thu hồi mã bất cứ lúc nào trên trang Hồ sơ."
+          ]
+        },
+        {
+          "heading": "Sử dụng đúng mục đích",
+          "items": [
+            "Không dùng tài khoản của người khác, hoặc tìm cách vượt qua đăng nhập, quy tắc truy cập hay giới hạn.",
+            "Không làm gián đoạn hoặc gây quá tải cho ứng dụng, kể cả bằng yêu cầu tự động ngoài các công cụ dành cho ứng dụng AI.",
+            "Không gửi nội dung sai sự thật, xúc phạm, hoặc xâm phạm quyền của người khác."
+          ]
+        },
+        {
+          "heading": "Thay đổi và tính sẵn sàng",
+          "items": [
+            "Chúng tôi có thể thay đổi, tạm ngừng hoặc kết thúc một phần ứng dụng. Chúng tôi cố gắng giữ ứng dụng hoạt động, nhưng ứng dụng được cung cấp theo hiện trạng, không cam kết luôn sẵn sàng hay không có lỗi.",
+            "Nếu thay đổi các điều khoản này, chúng tôi sẽ đăng phiên bản mới trên trang này và cập nhật ngày hiệu lực. Tiếp tục dùng ứng dụng sau đó nghĩa là bạn chấp nhận thay đổi."
+          ]
+        }
+      ]
     }
   }
 }

@@ -68,6 +68,7 @@ Live app: **https://app.danangblockchainhub.com**
 - Amenity and event showcase without login
 - Hosting project display on event cards
 - Seamless sign-up call-to-action for new members
+- **Privacy Policy and Terms of Use** at `/privacy` and `/terms`, readable signed out and linked from the footer and login page; the text lives in the locale files under `legal.*`
 
 ### Notifications & Email
 - **In-App Notification Center** — unread inbox for new event review requests plus booking review and approval work
@@ -367,6 +368,8 @@ src/
 │   │   └── Profile.jsx
 │   ├── auth/
 │   │   └── Login.jsx             # Sign-in, sign-up, password reset, wallet login
+│   ├── legal/
+│   │   └── LegalPage.jsx         # Public /privacy and /terms
 │   └── Home.jsx                  # Public homepage
 ├── services/
 │   ├── firebase.js               # Firebase initialization

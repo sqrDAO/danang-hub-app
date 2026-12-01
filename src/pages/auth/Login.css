@@ -382,6 +382,15 @@
   font-size: 0.9rem;
 }
 
+:where(.login-container) .auth-footer .auth-legal {
+  margin-top: var(--spacing-sm);
+  font-size: 0.8rem;
+}
+
+:where(.login-container) .auth-legal a {
+  color: var(--text-secondary);
+}
+
 :where(.login-container) .auth-link {
   background: none;
   border: none;

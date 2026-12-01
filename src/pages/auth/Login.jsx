@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../hooks/useAuth'
 import { useTheme } from '../../hooks/useTheme'
@@ -425,6 +425,11 @@ const AuthFooter = ({ isSignUp, onToggleMode }) => {
         <button className="auth-link" onClick={onToggleMode}>
           {isSignUp ? t('auth.signIn') : t('auth.signUp')}
         </button>
+      </p>
+      <p className="auth-legal">
+        <Link to="/privacy">{t('auth.privacy')}</Link>
+        {' · '}
+        <Link to="/terms">{t('auth.terms')}</Link>
       </p>
     </div>
   )

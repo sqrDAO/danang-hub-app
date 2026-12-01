@@ -1,0 +1,52 @@
+/* Scoped to the page (see #232): route CSS stays loaded after navigation. */
+.legal-page {
+  max-width: 760px;
+  padding-top: var(--spacing-lg);
+  color: var(--text-secondary);
+  line-height: 1.7;
+}
+
+.legal-page h1 {
+  color: var(--text-primary);
+  margin: 0 0 var(--spacing-xs);
+}
+
+.legal-page h2 {
+  color: var(--text-primary);
+  font-size: 1.25rem;
+  margin: var(--spacing-lg) 0 var(--spacing-sm);
+}
+
+.legal-page p,
+.legal-page ul {
+  margin: 0 0 var(--spacing-md);
+}
+
+.legal-page ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+
+.legal-page li + li {
+  margin-top: var(--spacing-sm);
+}
+
+.legal-page strong {
+  color: var(--text-primary);
+}
+
+.legal-page a {
+  color: var(--accent-secondary);
+  overflow-wrap: anywhere;
+}
+
+.legal-page .legal-effective {
+  font-size: 0.875rem;
+  margin-bottom: var(--spacing-lg);
+}
+
+.legal-page .legal-contact {
+  margin-top: var(--spacing-lg);
+  padding-top: var(--spacing-md);
+  border-top: 1px solid var(--glass-border);
+}

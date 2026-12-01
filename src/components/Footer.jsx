@@ -1,4 +1,5 @@
 import './Footer.css'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useTheme } from '../hooks/useTheme'
 import { useAuth } from '../hooks/useAuth'
@@ -83,6 +84,14 @@ const Footer = () => {
                 <li><a href={`${MARKETING_BASE}/#events`} target="_blank" rel="noopener noreferrer">{t('footer.activities')}</a></li>
                 <li><a href={`${MARKETING_BASE}/#location`} target="_blank" rel="noopener noreferrer">{t('footer.location')}</a></li>
                 <li><a href={`${MARKETING_BASE}/#calendar`} target="_blank" rel="noopener noreferrer">{t('footer.calendar')}</a></li>
+              </ul>
+            </div>
+
+            <div className="footer-links-group">
+              <h4 className="footer-links-heading">{t('footer.legal')}</h4>
+              <ul className="footer-links-list">
+                <li><Link to="/privacy">{t('footer.privacy')}</Link></li>
+                <li><Link to="/terms">{t('footer.terms')}</Link></li>
               </ul>
             </div>
           </div>
