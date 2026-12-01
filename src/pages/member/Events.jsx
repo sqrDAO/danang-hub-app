@@ -173,6 +173,10 @@ const runRedirectAction = (action, event, ctx) => {
   clearActionParams(searchParams, setSearchParams)
 }
 
+// One array while venues load: a new `[]` each render would make the event
+// form re-check its times on every render.
+const NO_AMENITIES = []
+
 const useEventsQueries = (currentUser) => {
   // Live events only. Own pending/rejected requests use the separate myEvents
   // query below and never become registerable cards.
@@ -198,7 +202,7 @@ const useEventsQueries = (currentUser) => {
     enabled: !!currentUser?.uid
   })
 
-  const { data: amenities = [], isLoading: isLoadingAmenities } = useQuery({
+  const { data: amenities = NO_AMENITIES, isLoading: isLoadingAmenities } = useQuery({
     queryKey: ['amenities'],
     queryFn: getAmenities
   })

@@ -1,24 +1,15 @@
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { appLocale } from '../../utils/appLocale'
-import { getEventSpaceError, getEventSpaceHoursWarning } from '../../utils/eventSpaceHours'
-import { getEndTimeValue, readEventTime } from './eventFields'
+import { formatHour, getEndTimeValue, getEventTimeIssues, readEventTime } from './eventFields'
 
-// A whole hour in the app language's time format: 18 -> "6:00 PM" / "18:00".
-const formatHour = (hour, locale) =>
-  new Date(Date.UTC(2000, 0, 1, hour)).toLocaleTimeString(locale, { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' })
+const NO_ISSUES = { error: null, warning: null }
 
-// editOwnEvent (functions/eventLifecycle.js) rejects anything shorter, so a
-// shorter event could be created but never edited by its organizer.
-const MIN_EVENT_MINUTES = 15
-
-const getTimeError = ({ start, duration }, linked, amenity) => {
-  if (duration !== null && duration <= 0) return { key: 'memberEvents.modal.endBeforeStartError' }
-  if (duration !== null && duration < MIN_EVENT_MINUTES) {
-    return { key: 'memberEvents.modal.minDurationError', params: { minutes: MIN_EVENT_MINUTES } }
-  }
-  return linked ? getEventSpaceError(start, duration ?? 60, amenity) : null
-}
+// The "no usual hours" warning has no window to show.
+const translateWarning = (warning, t, locale) => t(warning.key, warning.params && {
+  start: formatHour(warning.params.start, locale),
+  end: formatHour(warning.params.end, locale)
+})
 
 // The "uses a Hub space" checkbox, the event's time row, the time errors (block
 // submit) and the Event Hall hours warning (doesn't), shared by the member and
@@ -28,27 +19,18 @@ export const useEventHallCheck = (t, amenities) => {
   const [linkAmenity, setLinkAmenity] = useState(false)
   // The last valid start-to-end gap in minutes, so moving the start moves the end.
   const durationRef = useRef(60)
-  const [dateError, setDateError] = useState(null)
-  const [dateWarning, setDateWarning] = useState(null)
+  // Kept as keys and translated below, so the text follows a language switch.
+  const [issues, setIssues] = useState(NO_ISSUES)
 
-  // Reads the times and selected venue from the form. `linked` is passed
-  // explicitly on change, before the state update lands.
-  const checkEventHall = (form, { linked = linkAmenity } = {}) => {
+  // Reads the times and selected venue from the form. A new function only when
+  // the Hub space toggle or the venues change, which EventFormModal re-checks on;
+  // so `amenities` must keep its identity between renders.
+  const checkEventHall = useCallback((form) => {
     const amenity = amenities.find(candidate => candidate.id === form.elements.amenityId?.value)
-    const time = readEventTime(new FormData(form))
-    const error = getTimeError(time, linked, amenity)
-    // A closed day or a bad end makes the hours moot, so the warning shows only without an error.
-    const warning = linked && !error ? getEventSpaceHoursWarning(time.start, time.duration ?? 60, amenity) : null
-    setDateError(error ? t(error.key, error.params) : null)
-    const locale = appLocale(i18n.language)
-    setDateWarning(warning ? t(warning.key, { start: formatHour(warning.params.start, locale), end: formatHour(warning.params.end, locale) }) : null)
-    return !error
-  }
-
-  const setEventHallRequest = (linked, form) => {
-    setLinkAmenity(linked)
-    checkEventHall(form, { linked })
-  }
+    const next = getEventTimeIssues(readEventTime(new FormData(form)), linkAmenity, amenity)
+    setIssues(next)
+    return !next.error
+  }, [amenities, linkAmenity])
 
   // A new start drags the end along; a new end sets a new gap.
   const changeEventTime = (input) => {
@@ -71,12 +53,15 @@ export const useEventHallCheck = (t, amenities) => {
   const resetEventHallCheck = (linked = false, duration = 60) => {
     setLinkAmenity(linked)
     durationRef.current = duration
-    setDateError(null)
-    setDateWarning(null)
+    setIssues(NO_ISSUES)
   }
 
   return {
-    linkAmenity, dateError, dateWarning,
-    checkEventHall, setEventHallRequest, changeEventTime, fillEventTime, resetEventHallCheck
+    linkAmenity,
+    dateError: issues.error ? t(issues.error.key, issues.error.params) : null,
+    dateWarning: issues.warning ? translateWarning(issues.warning, t, appLocale(i18n.language)) : null,
+    // Ticking re-checks from EventFormModal, once the venue select is in the form.
+    setEventHallRequest: setLinkAmenity,
+    checkEventHall, changeEventTime, fillEventTime, resetEventHallCheck
   }
 }

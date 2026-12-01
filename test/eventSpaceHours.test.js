@@ -28,6 +28,12 @@ test('a venue closing early narrows the window', () => {
   assert.equal(getEventSpaceHoursWarning(`${WEDNESDAY}T18:00`, 120, hall), null)
 })
 
+test('a venue whose hours leave no window that day warns without a range', () => {
+  const hall = { endHour: 17 }
+  assert.deepEqual(getEventSpaceHoursWarning(`${WEDNESDAY}T18:00`, 60, hall), { key: 'memberEvents.modal.noHoursWarning' })
+  assert.equal(getEventSpaceHoursWarning(`${SATURDAY}T10:00`, 60, hall), null)
+})
+
 test('a venue start hour narrows weekends only', () => {
   const hall = { startHour: 10 }
   assert.deepEqual(windowOf(getEventSpaceHoursWarning(`${SATURDAY}T09:30`, 60, hall)), { start: 10, end: 22 })

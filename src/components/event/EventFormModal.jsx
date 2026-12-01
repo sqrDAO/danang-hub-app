@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Modal from '../Modal'
 import EventImportField from './EventImportField'
 import { toDatetimeLocalHub } from '../../utils/timezone'
@@ -15,11 +15,13 @@ const EventGuidelinesAcknowledgement = ({ hasAcceptedGuidelines, setHasAcceptedG
   </div>
 )
 
-// An edited event's date, start and end as the time row's input values.
+// An edited event's date, start and end as the time row's input values. An older
+// event of a day or more would wrap to an end that looks valid; capped at one
+// day, its end equals its start, so the form flags it on open.
 const getTimeDefaults = (event) => {
   if (!event?.date) return { date: '', startTime: '', endTime: '' }
   const [date, startTime] = toDatetimeLocalHub(event.date).split('T')
-  return { date, startTime, endTime: getEndTimeValue(startTime, event.duration || 60) }
+  return { date, startTime, endTime: getEndTimeValue(startTime, Math.min(event.duration || 60, 24 * 60)) }
 }
 
 const getEventFormDefaults = (event) => ({
@@ -162,7 +164,7 @@ const EventHallRequestToggle = ({ linkAmenity, setEventHallRequest, t }) => (
       <input
         type="checkbox"
         checked={linkAmenity}
-        onChange={(event) => setEventHallRequest(event.target.checked, event.target.form)}
+        onChange={(event) => setEventHallRequest(event.target.checked)}
       />
       <span>{t('memberEvents.modal.requestHallLabel')}</span>
     </label>
@@ -198,6 +200,13 @@ const EventFormModal = ({
   const isEdit = Boolean(editingEvent)
   const needsGuidelines = requireGuidelines && !isEdit
   const copy = getModalCopyKeys({ isEdit, isAdmin, isSubmitting })
+  const formRef = useRef(null)
+  // Runs after the form and its venue select are in the page: when the form
+  // opens (an edited event's stored time may already break a rule), when Hub
+  // space is ticked or unticked, and when the venues finish loading.
+  useEffect(() => {
+    if (isModalOpen && formRef.current) checkEventHall(formRef.current)
+  }, [isModalOpen, checkEventHall])
   return (
     <Modal
       isOpen={isModalOpen}
@@ -205,7 +214,7 @@ const EventFormModal = ({
       title={t(copy.title)}
     >
       {copy.description && <p className="modal-description">{t(copy.description)}</p>}
-      <form onSubmit={handleSubmit}>
+      <form ref={formRef} onSubmit={handleSubmit}>
         {needsGuidelines && <EventGuidelinesAcknowledgement hasAcceptedGuidelines={hasAcceptedGuidelines} setHasAcceptedGuidelines={setHasAcceptedGuidelines} t={t} />}
         <fieldset className="event-create-fieldset" disabled={needsGuidelines && !hasAcceptedGuidelines}>
           {!isEdit && <EventImportField fillEventTime={fillEventTime} t={t} />}

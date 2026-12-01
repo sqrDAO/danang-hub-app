@@ -747,6 +747,7 @@
       "endBeforeStartError": "End time must be after the start time.",
       "minDurationError": "The event must last at least {{minutes}} minutes.",
       "hoursWarning": "Outside this venue's usual hours that day ({{start}} – {{end}}). You can still submit; the Hub team will confirm the time with you.",
+      "noHoursWarning": "This venue has no usual event hours that day. You can still submit; the Hub team will confirm the time with you.",
       "venueDayError": "This venue is closed on that day. Pick another day or venue.",
       "venueUnavailableError": "This venue is currently unavailable. Pick another venue.",
       "hubClosedError": "The Hub is closed on that date. Please pick another day."

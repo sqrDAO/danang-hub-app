@@ -103,6 +103,10 @@ const getApproveMessage = (event, t) => {
   return host ? `${t('adminEvents.unfamiliarLinkNote', { host })}\n\n${confirm}` : confirm
 }
 
+// One array while venues load: a new `[]` each render would make the event
+// form re-check its times on every render.
+const NO_AMENITIES = []
+
 const useAdminEventsData = () => {
   const { data: allEvents = [], isLoading } = useQuery({
     queryKey: ['events', 'admin-list'],
@@ -119,7 +123,7 @@ const useAdminEventsData = () => {
     queryFn: getMembers
   })
 
-  const { data: amenities = [] } = useQuery({
+  const { data: amenities = NO_AMENITIES } = useQuery({
     queryKey: ['amenities'],
     queryFn: getAmenities
   })
