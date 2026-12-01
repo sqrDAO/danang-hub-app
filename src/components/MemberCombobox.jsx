@@ -1,6 +1,7 @@
 import MemberEmail from './MemberEmail'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { hidePopover } from '../utils/popover'
 import './MemberCombobox.css'
 
 // A top-layer popover uses viewport coordinates even inside a filtered dialog.
@@ -52,7 +53,7 @@ const useSuggestions = ({ open, inputRef, listRef, count, close }) => {
     const stopWatching = watchSuggestions(inputRef.current, list, close)
     return () => {
       stopWatching()
-      if (list.isConnected && list.matches(':popover-open')) list.hidePopover()
+      hidePopover(list)
     }
   }, [open, inputRef, listRef, count, close])
 }

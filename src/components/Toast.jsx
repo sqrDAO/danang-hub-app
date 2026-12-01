@@ -1,6 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { subscribeToToasts } from '../utils/toast'
+import { hidePopover } from '../utils/popover'
 import './Toast.css'
 
 const useToastHost = () => {
@@ -34,7 +35,7 @@ export const ToastContainer = () => {
     // Closing a modal and queuing/expiring a toast can share a commit.
     // The host observer will move us to the remaining dialog or body next.
     if (!container?.isConnected || !container.showPopover) return
-    if (container.matches(':popover-open')) container.hidePopover()
+    hidePopover(container)
     if (toasts.length) container.showPopover()
     displayedToastIds.current = new Set(toasts.map(toast => toast.id))
   }, [toasts, host])

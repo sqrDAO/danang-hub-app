@@ -52,6 +52,22 @@
   50% { transform: translateY(-30px) translateX(20px); }
 }
 
+/* Without the Popover API (Safari < 17, #326) the wallet picker is not in the
+   top layer: its containing block is the login card, so the container's
+   overflow: hidden would clip it. The clip only exists for the oversized
+   decorations; fixed, they can't widen or lengthen the page, so it can go.
+   (overflow-clip-margin would be the tool, but Safari doesn't support it.) */
+@supports not selector(:popover-open) {
+  .login-container {
+    overflow: visible;
+  }
+
+  .login-container::before,
+  .login-container::after {
+    position: fixed;
+  }
+}
+
 :where(.login-container) .login-card {
   width: 100%;
   max-width: 440px;
@@ -482,6 +498,11 @@
 }
 
 :where(.login-container) .wallet-picker:popover-open {
+  display: flex;
+}
+
+/* Separate rule: Safari < 17 drops any rule naming :popover-open (#326) */
+:where(.login-container) .wallet-picker[data-popover-open] {
   display: flex;
 }
 

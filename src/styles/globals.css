@@ -761,3 +761,18 @@ select.form-field option {
     min-height: 28px;
   }
 }
+
+/* Popover fallback (#326). Safari < 17 neither hides [popover] nor knows
+   :popover-open; utils/popover.js marks an open fallback popover with
+   [data-popover-open]. Manual popovers (toasts, combobox) manage themselves.
+   Not in the top layer there, so it needs a z-index over its siblings. */
+@supports not selector(:popover-open) {
+  [popover]:not([popover="manual"]):not([data-popover-open]) {
+    display: none;
+  }
+}
+
+:where([popover][data-popover-open]) {
+  display: block;
+  z-index: 1000;
+}
