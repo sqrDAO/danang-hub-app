@@ -1,5 +1,6 @@
 // GET /oauth/authorize: validate, store the request, send the member to the
 // consent page. Nothing redirects before the client and redirect URI pass.
+const logger = require("firebase-functions/logger");
 const {ISSUER, RESOURCE, SCOPE, REQUEST_SCOPES, HOUR, LIFETIME, LIMITS} =
   require("./config");
 const {sha256, randomHex, ts, expired, redirectMatches, CHALLENGE} =
@@ -83,21 +84,60 @@ const requestError = (query) => {
 const cimdFields = (client) => client.cimd ?
   {cimd: true, clientName: client.clientName} : {};
 
-// Per-IP hourly bucket for stored requests (#327): each one is a Firestore
-// write that anyone can trigger with a public client_id.
-const requestLimit = (db, ip, now) => {
+// Hourly buckets for stored requests (#327): each one is a Firestore write
+// that anyone can trigger with a public client_id. All must have room.
+const hashKey = (value) => sha256(String(value)).slice(0, 16);
+const requestLimits = (db, {ip, browserId, now}) => {
   const hour = Math.floor(now / HOUR);
+  const key = ip || "unknown";
+  const buckets = [
+    {id: `authz-${hour}`, max: LIMITS.authorizePerHour, warn: true},
+    {id: `authz-ip-${hashKey(key)}-${hour}`, max: LIMITS.authorizePerIpHour},
+  ];
+  if (browserId) {
+    buckets.push({id: `authz-br-${hashKey(`${key} ${browserId}`)}-${hour}`,
+      max: LIMITS.authorizePerBrowserHour});
+  }
+  const limits = db.collection("oauthRateLimits");
   return {
-    ref: db.collection("oauthRateLimits").doc(
-        `authz-ip-${sha256(String(ip || "unknown")).slice(0, 16)}-${hour}`),
+    buckets: buckets.map((b) => ({...b, ref: limits.doc(b.id)})),
     expiresAt: ts((hour + 2) * HOUR),
-    retryAfter: String(Math.ceil(((hour + 1) * HOUR - now) / 1000)),
+    retryAt: (hour + 1) * HOUR,
   };
+};
+
+// Hub-time clock for the 429 page, e.g. "15:00".
+const hubClock = (millis) => new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit",
+}).format(new Date(millis));
+const tooMany = (retryAt, now) => ({
+  status: 429, page: "Too many sign-in attempts from this network.",
+  hint: `Wait until ${hubClock(retryAt)} (Da Nang time), then try again ` +
+    "from your AI app.",
+  headers: {"Retry-After": String(Math.ceil((retryAt - now) / 1000))},
+});
+
+// Reads every bucket, then counts the request in all of them; false (and
+// no writes) when any is full.
+const takeSlot = async (tx, limits) => {
+  const counts = [];
+  for (const bucket of limits.buckets) {
+    const counter = (await tx.get(bucket.ref)).data();
+    counts.push((counter && counter.count) || 0);
+  }
+  if (limits.buckets.some((b, i) => counts[i] >= b.max)) return false;
+  limits.buckets.forEach((bucket, i) => {
+    if (bucket.warn && counts[i] + 1 === bucket.max / 2) {
+      logger.warn("oauth: authorize at 50% of global hourly cap");
+    }
+    tx.set(bucket.ref, {count: counts[i] + 1, expiresAt: limits.expiresAt});
+  });
+  return true;
 };
 
 // `cookie` is the request's Cookie header (browser binding, ./browser.js).
 // `fetchCimd` replaces fetch for CIMD documents (tests). `ip` is the client
-// address from ./clientIp.js that the hourly request limit keys on.
+// address from ./clientIp.js that the hourly request limits key on.
 const authorize = async (db, query, {now = Date.now(), cookie,
   fetchCimd, ip} = {}) => {
   const q = query || {};
@@ -118,14 +158,12 @@ const authorize = async (db, query, {now = Date.now(), cookie,
       q.state : undefined, ...failure);
   }
   const id = randomHex(16);
-  const browserId = readBrowserId(cookie) || randomHex(32);
+  const knownBrowser = readBrowserId(cookie);
+  const browserId = knownBrowser || randomHex(32);
   const ref = db.collection("oauthRequests").doc(id);
-  const limit = requestLimit(db, ip, now);
+  const limits = requestLimits(db, {ip, browserId: knownBrowser, now});
   const allowed = await db.runTransaction(async (tx) => {
-    const counter = (await tx.get(limit.ref)).data();
-    const count = (counter && counter.count) || 0;
-    if (count >= LIMITS.authorizePerIpHour) return false;
-    tx.set(limit.ref, {count: count + 1, expiresAt: limit.expiresAt});
+    if (!(await takeSlot(tx, limits))) return false;
     tx.set(ref, {
       clientId: q.client_id, redirectUri: q.redirect_uri,
       codeChallenge: q.code_challenge, resource: RESOURCE,
@@ -136,10 +174,7 @@ const authorize = async (db, query, {now = Date.now(), cookie,
     });
     return true;
   });
-  if (!allowed) {
-    return {...errorPage("Too many sign-in attempts from this network; " +
-      "try again later.", 429), headers: {"Retry-After": limit.retryAfter}};
-  }
+  if (!allowed) return tooMany(limits.retryAt, now);
   return {status: 302, headers: {"Set-Cookie": browserCookie(browserId)},
     location: `${ISSUER}/oauth/consent?request=${id}`};
 };

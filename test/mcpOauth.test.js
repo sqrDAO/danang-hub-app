@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { makeStore } from './helpers/mcpStore.js'
 const require = createRequire(new URL('../functions/package.json', import.meta.url))
-const { createOauthHandler } = require('./oauth/http')
+const { createOauthHandler, ipLogEntry } = require('./oauth/http')
 const { registerClient } = require('./oauth/register')
 const { authorize } = require('./oauth/authorize')
 const { clientIp } = require('./oauth/clientIp')
@@ -250,11 +250,11 @@ test('DCR: hosted callbacks share a global hourly cap, not a per-IP one', async 
   assert.equal((await register(db, [CLAUDE], { ip: '8.8.8.8', now: now + 3600000 })).status, 201)
 })
 
-test('DCR: loopback redirects are limited to 10 per IP per hour', async () => {
+test('DCR: loopback redirects are limited per IP per hour', async () => {
   const { db } = makeStore()
   const now = Date.now()
   const loopback = ['http://localhost:3000/callback']
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < LIMITS.loopbackPerIpHour; i++) {
     assert.equal((await register(db, loopback, { ip: '5.5.5.5', now })).status, 201)
   }
   assert.equal((await register(db, loopback, { ip: '5.5.5.5', now })).status, 429)
@@ -265,19 +265,24 @@ test('DCR: loopback redirects are limited to 10 per IP per hour', async () => {
 
 // #327: per-IP limits key on an address the caller cannot forge.
 const HOSTING_PEER = '66.249.82.196'
+const HOSTING_PEER_V6 = '2607:f8b0:4004:c1b::1'
 const LOOPBACK = ['http://localhost:3000/callback']
 const registerVia = (db, headers, now) => call(db, { method: 'POST', path: '/oauth/register', headers,
   body: { redirect_uris: LOOPBACK, client_name: 'Inspector' } }, { now: () => now })
 const countRequests = (data) => [...data.keys()].filter((key) => key.startsWith('oauthRequests/')).length
+const hash16 = (value) => createHash('sha256').update(value).digest('hex').slice(0, 16)
+const hourOf = (now) => Math.floor(now / 3600000)
+// Fills a per-IP DCR bucket to one below its cap, so the next request is the last allowed.
+const nearlyFullDcr = (data, ip, now) =>
+  data.set(`oauthRateLimits/dcr-ip-${hash16(ip)}-${hourOf(now)}`, { count: LIMITS.loopbackPerIpHour - 1 })
 
 test('DCR: a direct request cannot get a fresh per-IP bucket by rotating forwarded headers', async () => {
-  const { db } = makeStore()
+  const { db, data } = makeStore()
   const now = Date.now()
+  nearlyFullDcr(data, '203.0.113.7', now)
   // The raw function URL: Google's front end appends the real peer last.
   const direct = (i) => ({ 'fastly-client-ip': `10.0.${i}.1`, 'x-forwarded-for': `10.1.${i}.1, 203.0.113.7` })
-  for (let i = 0; i < 10; i++) {
-    assert.equal((await registerVia(db, direct(i), now)).statusCode, 201)
-  }
+  assert.equal((await registerVia(db, direct(1), now)).statusCode, 201)
   const spoofed = await registerVia(db, direct(99), now)
   assert.equal(spoofed.statusCode, 429, 'a new fastly-client-ip and X-Forwarded-For prefix share the peer bucket')
   // A forged hosted-looking prefix does not help: only the last entry is the peer.
@@ -286,38 +291,63 @@ test('DCR: a direct request cannot get a fresh per-IP bucket by rotating forward
   assert.equal((await registerVia(db, { 'x-forwarded-for': '203.0.113.8' }, now)).statusCode, 201)
 })
 
-test('DCR: Hosting traffic is keyed on fastly-client-ip, so members behind one proxy do not share a bucket', async () => {
-  const { db } = makeStore()
-  const now = Date.now()
-  const hosted = (member) => ({ 'fastly-client-ip': member, 'x-forwarded-for': `${member}, ${HOSTING_PEER}` })
-  for (let i = 0; i < 10; i++) {
-    assert.equal((await registerVia(db, hosted('198.51.100.1'), now)).statusCode, 201)
+test('DCR: Hosting traffic (IPv4 or IPv6 peer) is keyed on fastly-client-ip, per member', async () => {
+  for (const peer of [HOSTING_PEER, HOSTING_PEER_V6]) {
+    const { db, data } = makeStore()
+    const now = Date.now()
+    nearlyFullDcr(data, '198.51.100.1', now)
+    const hosted = (member) => ({ 'fastly-client-ip': member, 'x-forwarded-for': `${member}, ${peer}` })
+    assert.equal((await registerVia(db, hosted('198.51.100.1'), now)).statusCode, 201, peer)
+    assert.equal((await registerVia(db, hosted('198.51.100.1'), now)).statusCode, 429, peer)
+    assert.equal((await registerVia(db, hosted('198.51.100.2'), now)).statusCode, 201, peer)
   }
-  assert.equal((await registerVia(db, hosted('198.51.100.1'), now)).statusCode, 429)
-  assert.equal((await registerVia(db, hosted('198.51.100.2'), now)).statusCode, 201)
 })
 
 test('clientIp trusts fastly-client-ip only from a Hosting peer', () => {
-  assert.deepEqual(clientIp({ headers: { 'fastly-client-ip': '198.51.100.1', 'x-forwarded-for': `1.1.1.1,${HOSTING_PEER}` } }),
-    { ip: '198.51.100.1', source: 'hosting' })
+  const hosting = { ip: '198.51.100.1', source: 'hosting', googlePeer: false }
+  assert.deepEqual(clientIp({ headers: { 'fastly-client-ip': '198.51.100.1', 'x-forwarded-for': `1.1.1.1,${HOSTING_PEER}` } }), hosting)
   assert.deepEqual(clientIp({ headers: { 'fastly-client-ip': '198.51.100.1', 'x-forwarded-for': `::ffff:${HOSTING_PEER}` } }),
-    { ip: '198.51.100.1', source: 'hosting' }, 'IPv4-mapped peer')
-  assert.deepEqual(clientIp({ headers: { 'x-forwarded-for': HOSTING_PEER } }), { ip: HOSTING_PEER, source: 'peer' },
-    'Hosting peer without fastly-client-ip falls back to the peer')
+    hosting, 'IPv4-mapped peer')
+  assert.deepEqual(clientIp({ headers: { 'fastly-client-ip': '198.51.100.1', 'x-forwarded-for': HOSTING_PEER_V6 } }),
+    hosting, 'IPv6 Hosting peer')
+  assert.deepEqual(clientIp({ headers: { 'x-forwarded-for': HOSTING_PEER } }),
+    { ip: HOSTING_PEER, source: 'peer', googlePeer: true }, 'Hosting peer without fastly-client-ip: peer, flagged')
   assert.deepEqual(clientIp({ headers: { 'fastly-client-ip': 'junk', 'x-forwarded-for': HOSTING_PEER } }),
-    { ip: HOSTING_PEER, source: 'peer' })
+    { ip: HOSTING_PEER, source: 'peer', googlePeer: true })
   assert.deepEqual(clientIp({ headers: { 'fastly-client-ip': '198.51.100.1' }, ip: '203.0.113.9' }),
-    { ip: '203.0.113.9', source: 'peer' }, 'no X-Forwarded-For: req.ip (emulator)')
+    { ip: '203.0.113.9', source: 'peer', googlePeer: false }, 'no X-Forwarded-For: req.ip (emulator)')
   assert.deepEqual(clientIp({ headers: { 'fastly-client-ip': '198.51.100.1', 'x-forwarded-for': '34.1.2.3' } }),
-    { ip: '34.1.2.3', source: 'peer' }, 'a Google Cloud customer address is not a Hosting peer')
+    { ip: '34.1.2.3', source: 'peer', googlePeer: true }, 'a Google Cloud customer address is not a Hosting peer, but is flagged')
+  assert.equal(clientIp({ headers: { 'x-forwarded-for': '203.0.113.7' } }).googlePeer, false)
+})
+
+test('clientIp parses ports and falls back to the socket, never to the caller-written req.ip', () => {
+  const peer = (xff, extra = {}) => clientIp({ headers: { 'x-forwarded-for': xff }, ip: '10.66.66.66', ...extra }).ip
+  assert.equal(peer('9.9.9.9, 203.0.113.7:5678'), '203.0.113.7')
+  assert.equal(peer('9.9.9.9, [2001:db8:1:2::7]:443'), '2001:db8:1:2::/64')
+  assert.equal(peer('[2001:db8:1:2::7]'), '2001:db8:1:2::/64')
+  assert.equal(peer('9.9.9.9, ', { socket: { remoteAddress: '169.254.1.1' } }), '169.254.1.1',
+    'empty last entry: socket address')
+  assert.equal(peer('9.9.9.9, garbage', { socket: { remoteAddress: '::ffff:169.254.1.1' } }), '169.254.1.1')
+  assert.equal(peer('9.9.9.9, garbage'), '', 'no socket: unknown, not the leftmost entry')
+})
+
+test('client-ip logging: anomalies always, normal requests only when sampled', () => {
+  const never = () => 1
+  assert.deepEqual(ipLogEntry({ ip: '', source: 'peer', googlePeer: false }, never), ['warn', 'oauth: no usable client ip'])
+  assert.deepEqual(ipLogEntry({ ip: HOSTING_PEER, source: 'peer', googlePeer: true }, never),
+    ['warn', 'oauth: Google peer without trusted ip'])
+  assert.equal(ipLogEntry({ ip: '198.51.100.1', source: 'hosting', googlePeer: false }, never), null)
+  assert.equal(ipLogEntry({ ip: '203.0.113.7', source: 'peer', googlePeer: false }, never), null)
+  assert.deepEqual(ipLogEntry({ ip: '198.51.100.1', source: 'hosting', googlePeer: false }, () => 0),
+    ['info', 'oauth: client ip source hosting (sampled)'])
 })
 
 test('DCR: IPv6 peers in one /64 share a bucket', async () => {
-  const { db } = makeStore()
+  const { db, data } = makeStore()
   const now = Date.now()
-  for (let i = 1; i <= 10; i++) {
-    assert.equal((await registerVia(db, { 'x-forwarded-for': `2001:db8:1:2::${i.toString(16)}` }, now)).statusCode, 201)
-  }
+  nearlyFullDcr(data, '2001:db8:1:2::/64', now)
+  assert.equal((await registerVia(db, { 'x-forwarded-for': '2001:db8:1:2::1' }, now)).statusCode, 201)
   assert.equal((await registerVia(db, { 'x-forwarded-for': '2001:db8:1:2:ffff:1:2:3' }, now)).statusCode, 429)
   assert.equal((await registerVia(db, { 'x-forwarded-for': '2001:db8:1:3::1' }, now)).statusCode, 201)
   assert.equal(clientIp({ headers: { 'x-forwarded-for': '2001:0db8:0001:0002:0000:0000:0000:0009' } }).ip, '2001:db8:1:2::/64')
@@ -328,50 +358,79 @@ test('DCR: IPv6 peers in one /64 share a bucket', async () => {
 test('DCR: loopback registrations share a global hourly cap below the unused-client ceiling', async () => {
   const { db, data } = makeStore()
   const now = Date.now()
-  const hour = Math.floor(now / 3600000)
-  data.set(`oauthRateLimits/dcr-loopback-${hour}`, { count: 99 })
+  const hour = hourOf(now)
+  data.set(`oauthRateLimits/dcr-loopback-${hour}`, { count: LIMITS.loopbackPerHour - 1 })
   assert.equal((await registerVia(db, { 'x-forwarded-for': '203.0.113.1' }, now)).statusCode, 201)
   assert.equal((await registerVia(db, { 'x-forwarded-for': '203.0.113.2' }, now)).statusCode, 429,
     'a fresh IP does not get past the global loopback cap')
-  assert.equal(data.has(`oauthRateLimits/dcr-ip-${createHash('sha256').update('203.0.113.2').digest('hex').slice(0, 16)}-${hour}`),
-    false, 'a refused registration counts nowhere')
+  assert.equal(data.has(`oauthRateLimits/dcr-ip-${hash16('203.0.113.2')}-${hour}`), false,
+    'a refused registration counts nowhere')
   assert.equal((await register(db, [CLAUDE], { ip: '203.0.113.2', now })).status, 201, 'hosted callbacks are unaffected')
   assert.ok(24 * LIMITS.loopbackPerHour < LIMITS.unusedClients, 'loopback alone cannot fill the ceiling in its 24 h window')
 })
 
-test('authorize: stored requests are capped per IP per hour', async () => {
+test('authorize: one IP gets authorizePerIpHour stored requests an hour, enough for a room of new browsers', async () => {
   const { db, data } = makeStore()
   const now = Date.now()
   const { client_id: clientId } = (await register(db, [CLAUDE], { now })).body
-  for (let i = 0; i < 60; i++) {
-    assert.equal((await authorize(db, authorizeQuery(clientId), { now, ip: '198.51.100.1' })).status, 302)
-  }
-  assert.equal(countRequests(data), 60)
+  assert.ok(LIMITS.authorizePerIpHour >= 300, 'a 100-person event at 3 attempts each fits')
+  data.set(`oauthRateLimits/authz-ip-${hash16('198.51.100.1')}-${hourOf(now)}`, { count: LIMITS.authorizePerIpHour - 1 })
+  assert.equal((await authorize(db, authorizeQuery(clientId), { now, ip: '198.51.100.1' })).status, 302)
   const capped = await authorize(db, authorizeQuery(clientId), { now, ip: '198.51.100.1' })
   assert.equal(capped.status, 429)
   assert.ok(Number(capped.headers['Retry-After']) > 0)
-  assert.equal(countRequests(data), 60, 'a capped request writes nothing')
+  assert.equal(countRequests(data), 1, 'a capped request writes nothing')
   assert.equal((await authorize(db, authorizeQuery(clientId), { now, ip: '198.51.100.2' })).status, 302)
   assert.equal((await authorize(db, authorizeQuery(clientId), { now: now + 3600000, ip: '198.51.100.1' })).status, 302)
 })
 
-test('authorize: requests rejected before the write do not count; the handler returns 429 HTML', async () => {
+test('authorize: one browser on a shared IP is capped without locking out the room', async () => {
+  const { db } = makeStore()
+  const now = Date.now()
+  const { client_id: clientId } = (await register(db, [CLAUDE], { now })).body
+  const ip = '198.51.100.1'
+  const first = await authorize(db, authorizeQuery(clientId), { now, ip })
+  const cookie = `__session=${browserOf(first)}`
+  for (let i = 0; i < LIMITS.authorizePerBrowserHour; i++) {
+    assert.equal((await authorize(db, authorizeQuery(clientId), { now, ip, cookie })).status, 302)
+  }
+  assert.equal((await authorize(db, authorizeQuery(clientId), { now, ip, cookie })).status, 429, 'same browser')
+  assert.equal((await authorize(db, authorizeQuery(clientId), { now, ip })).status, 302, 'a new browser in the room')
+  assert.equal((await authorize(db, authorizeQuery(clientId), { now, ip, cookie: `__session=${'b'.repeat(64)}` })).status, 302,
+    'another member with their own cookie')
+})
+
+test('authorize: a global hourly cap holds however many IPs are used', async () => {
   const { db, data } = makeStore()
   const now = Date.now()
   const { client_id: clientId } = (await register(db, [CLAUDE], { now })).body
+  data.set(`oauthRateLimits/authz-${hourOf(now)}`, { count: LIMITS.authorizePerHour - 1 })
+  assert.equal((await authorize(db, authorizeQuery(clientId), { now, ip: '203.0.113.1' })).status, 302)
+  assert.equal((await authorize(db, authorizeQuery(clientId), { now, ip: '203.0.113.2' })).status, 429)
+  assert.equal(data.has(`oauthRateLimits/authz-ip-${hash16('203.0.113.2')}-${hourOf(now)}`), false,
+    'a refused request counts nowhere')
+  assert.ok(LIMITS.authorizePerHour > LIMITS.authorizePerIpHour)
+})
+
+test('authorize: requests rejected before the write do not count; the handler returns a 429 page with a wait hint', async () => {
+  const { db, data } = makeStore()
+  const now = Date.UTC(2026, 11, 1, 7, 20)
+  const { client_id: clientId } = (await register(db, [CLAUDE], { now })).body
   const headers = { 'x-forwarded-for': '203.0.113.7' }
   const get = (query) => call(db, { method: 'GET', path: '/oauth/authorize', headers, query }, { now: () => now })
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 5; i++) {
     assert.equal((await get(authorizeQuery('dhc_' + 'f'.repeat(32)))).statusCode, 400)
   }
-  for (let i = 0; i < 60; i++) {
-    assert.equal((await get(authorizeQuery(clientId))).statusCode, 302)
-  }
+  assert.equal(data.has(`oauthRateLimits/authz-${hourOf(now)}`), false)
+  data.set(`oauthRateLimits/authz-ip-${hash16('203.0.113.7')}-${hourOf(now)}`, { count: LIMITS.authorizePerIpHour - 1 })
+  assert.equal((await get(authorizeQuery(clientId))).statusCode, 302)
   const capped = await get(authorizeQuery(clientId))
   assert.equal(capped.statusCode, 429)
   assert.match(capped.headers['Content-Type'], /text\/html/)
-  assert.ok(Number(capped.headers['Retry-After']) > 0)
-  assert.equal(countRequests(data), 60)
+  assert.equal(capped.headers['Retry-After'], String(40 * 60))
+  assert.match(capped.body, /Wait until 15:00 \(Da Nang time\), then try again/)
+  assert.doesNotMatch(capped.body, /add the Hub connector again/)
+  assert.equal(countRequests(data), 1)
 })
 
 test('DCR returns 503 above the unused-client ceiling; a token exchange frees a slot', async () => {

@@ -34,15 +34,23 @@ const LIFETIME = {
 };
 const LIMITS = {
   hostedPerHour: 500,
-  loopbackPerIpHour: 10,
+  // Loopback DCR (MCP Inspector, Cursor, VS Code; Claude Code uses CIMD)
+  // per client IP per hour. The Hub's members share one NAT address, so
+  // this allows a workshop room, not just one person.
+  loopbackPerIpHour: 30,
   // All loopback registrations together, whatever IP they claim (#327): at
   // most 2,400 a day, so loopback alone can never fill unusedClients. The
   // tradeoff: 100 registrations from rotated IPs lock loopback clients out
   // for the rest of the hour (logged at 50%), not everyone for up to a day.
   loopbackPerHour: 100,
-  // Stored /oauth/authorize requests per client IP per hour. Members at the
-  // Hub share one address, so this is well above one person's retries.
-  authorizePerIpHour: 60,
+  // Stored /oauth/authorize requests (#327). Per browser (IP + the
+  // __session binding cookie, when the browser already has one): one
+  // person's retries. Per IP: a full Hub event room behind one NAT address,
+  // most arriving without a cookie. Global: a ceiling on writes when IPs are
+  // rotated (Apps Script, or a forged Fastly-Client-IP); logged at 50%.
+  authorizePerBrowserHour: 30,
+  authorizePerIpHour: 500,
+  authorizePerHour: 3000,
   unusedClients: 5000,
   clientName: 64,
   redirectUris: 5,

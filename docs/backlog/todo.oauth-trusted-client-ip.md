@@ -2,34 +2,51 @@
 **Phase**: — · **Deps**: mcp-oauth
 
 ## Goal
-Resolve #327: the loopback DCR per-IP cap keys on `fastly-client-ip` (and `req.ip` is the leftmost, client-supplied `X-Forwarded-For` entry), so a caller on the raw function URL can rotate either header to get a fresh bucket and fill the global unused-client ceiling. Key per-IP limits on an address the caller cannot forge, and cap `oauthRequests` writes from `/oauth/authorize` per IP per hour.
+Resolve #327: the loopback DCR per-IP cap keys on `fastly-client-ip` (and `req.ip` is the leftmost, client-supplied `X-Forwarded-For` entry), so a caller on the raw function URL can rotate either header to get a fresh bucket and fill the global unused-client ceiling. Key per-IP limits on an address the caller cannot forge, and bound `oauthRequests` writes from `/oauth/authorize` per browser, per IP and globally.
 
 ## Files
-- `functions/oauth/clientIp.js` (new) — the peer is the last `X-Forwarded-For` entry (appended by Google's front end); trust `fastly-client-ip` only when the peer is in Google's own (non-Cloud) ranges that Firebase Hosting's origin fetches come from, else use the peer; IPv6 keyed on its /64.
-- `functions/oauth/http.js` (edited) — use `clientIp`; pass the IP to authorize as well as register.
-- `functions/oauth/authorize.js` (edited) — per-IP hourly bucket `oauthRateLimits/authz-ip-<ip hash>-<hour>` in the same transaction as the `oauthRequests` write; 429 page with `Retry-After` when full.
-- `functions/oauth/register.js` (edited) — loopback DCR also counts against a global hourly cap `oauthRateLimits/dcr-loopback-<hour>`.
-- `functions/oauth/config.js` (edited) — `LIMITS.authorizePerIpHour`, `LIMITS.loopbackPerHour`.
-- `test/mcpOauth.test.js` (edited) — spoofed headers on direct requests, Hosting traffic, authorize cap.
-- `docs/knowledge/mcp-oauth-design.md`, `README.md` (edited) — limits and client-IP source.
+- `functions/oauth/clientIp.js` (new) — peer = last `X-Forwarded-For` entry (ports and `[v6]:port` parsed; socket address when it does not parse); trust `fastly-client-ip` only from a peer in Google's own non-Cloud IPv4/IPv6 front-end ranges; IPv6 keyed on its /64; flags a "peer" request from any Google range.
+- `functions/oauth/googleRanges.json` (new) — copy of `goog.json` (2026-11-30) for that flag.
+- `functions/oauth/http.js` (edited) — pass the IP to register and authorize; log only anomalies plus a 1 % sample; per-result hint on error pages.
+- `functions/oauth/authorize.js` (edited) — global, per-IP and per-browser hourly buckets in the `oauthRequests` transaction; 429 page that names the Hub-time hour to retry at.
+- `functions/oauth/register.js` (edited) — loopback DCR also counts against `dcr-loopback-<hour>`.
+- `functions/oauth/config.js` (edited) — the limits below.
+- `test/mcpOauth.test.js` (edited); `docs/knowledge/mcp-oauth-design.md`, `README.md` (edited).
 
 ## Acceptance
-- [ ] Two loopback registrations through the handler with different `fastly-client-ip` values from the same non-Hosting peer share one per-IP bucket.
+- [ ] Loopback registrations from one non-Hosting peer with different `fastly-client-ip` values share one per-IP bucket.
 - [ ] A forged leading `X-Forwarded-For` entry on a direct request does not change the bucket.
-- [ ] A request whose peer is a Firebase Hosting proxy is keyed on `fastly-client-ip`, so two members behind the same proxy have separate buckets.
+- [ ] A request from an IPv4 Hosting peer is keyed on `fastly-client-ip`.
+- [ ] A request from an IPv6 Hosting peer is keyed on `fastly-client-ip`.
 - [ ] IPv6 peers in one /64 share a bucket.
-- [ ] Loopback DCR stops at `LIMITS.loopbackPerHour` per hour for all IPs together, and 24 times that is below `LIMITS.unusedClients`.
-- [ ] `/oauth/authorize` returns 429 with `Retry-After` after `LIMITS.authorizePerIpHour` stored requests from one IP in an hour, and writes no `oauthRequests` doc then.
+- [ ] A last `X-Forwarded-For` entry with a port is keyed on the address without the port.
+- [ ] An unparsable last entry is keyed on the socket address, never on `req.ip`.
+- [ ] A "peer" request from a Google address logs a warning.
+- [ ] A request with no usable address logs a warning.
+- [ ] Other requests log at most a 1 % sample.
+- [ ] Loopback DCR stops at `LIMITS.loopbackPerHour` per hour across all IPs.
+- [ ] 24 × `LIMITS.loopbackPerHour` is below `LIMITS.unusedClients`.
+- [ ] Authorize returns 429 with `Retry-After` once one IP has `LIMITS.authorizePerIpHour` stored requests in the hour.
+- [ ] A capped authorize request writes no `oauthRequests` doc.
+- [ ] One browser (IP + `__session`) is capped at `LIMITS.authorizePerBrowserHour` while a new browser on the same IP still gets through.
+- [ ] Authorize returns 429 for any IP once `LIMITS.authorizePerHour` requests are stored in the hour.
 - [ ] Authorize requests rejected before the write (unknown client, bad redirect) do not count.
+- [ ] The 429 page says which Hub-time hour to retry at and drops the "add the connector again" hint.
 - [ ] NOT: no change to hosted-callback DCR limits, token, revoke or consent.
 
 ## Verify
 - `node --test test/mcpOauth.test.js` → all pass
 - `cd functions && npm run lint` → clean
-- regression: `npm test`, `npm run lint`, `npm run build`
+- regression: `npm test`, `npm run test:rules`, `npm run lint`, `npm run build`
 
 ## Notes
-- Prod (2026-12-01, read-only): raw `us-central1-danang-hub-app.cloudfunctions.net/oauth` and `oauth-7tffitkt2a-uc.a.run.app` are public (gen 2, ingress ALLOW_ALL). Cloud Run request logs show Hosting traffic arriving from Google-owned addresses (66.249.82.x, 192.178.14.x, 74.125.x, 66.102.x, 142.250.x, 64.233.x), raw calls from the caller's own address.
-- The Functions Framework sets `trust proxy`, so `req.ip` is the leftmost `X-Forwarded-For` entry, which the caller controls.
-- Residual: Apps Script `UrlFetchApp` egresses from the same Google ranges as Hosting and lets a script set any header, so a determined caller can still rotate `fastly-client-ip` there. No range filter separates the two; the global loopback cap is what keeps loopback DCR from filling the unused-client ceiling. Tradeoff: about 100 registrations from rotated IPs now lock loopback clients (Claude Code, MCP Inspector) out until the hour ends, instead of about 5,000 locking out all DCR for up to 24 h; a warning logs at 50 %.
-- Not changed: hosted-callback DCR (500/hour global, no per-IP) can by design reach the 5,000 unused-client ceiling within about 10 hours. Whether Hosting overwrites a client-sent `fastly-client-ip` is not verified (needs a spoofed request to prod).
+- Limits (per hour) and why. Hub members sit behind one NAT address; a big Hub event is ~100 people.
+  - Authorize per browser 30: a member retrying sign-in many times. Most first visits carry no `__session` cookie yet and count only per IP.
+  - Authorize per IP 500: 100 people × 3 attempts = 300, plus margin.
+  - Authorize global 3,000: about 6× a full event hour. A `oauthRequests` doc lives 10 min, so the worst case is about 72k small writes a day. Warning at 50 %.
+  - Loopback DCR per IP 30 (was 10): a room setting up MCP Inspector, Cursor or VS Code (Claude Code uses CIMD, not DCR).
+  - Loopback DCR global 100: 24 × 100 = 2,400 is below the 5,000 unused-client ceiling, which leaves room for hosted-callback clients.
+- Tradeoff: rotating IPs (Apps Script, or a forged `fastly-client-ip` if Hosting does not overwrite it) can use up a global cap. That locks out loopback DCR or authorize until the hour ends, which is better than unbounded writes or a 24 h DCR lockout.
+- Prod (2026-12-01, read-only): the raw URLs `us-central1-danang-hub-app.cloudfunctions.net/oauth` and `oauth-7tffitkt2a-uc.a.run.app` are public (gen 2, ingress ALLOW_ALL). Hosting traffic arrives from Google-owned IPv4 addresses (66.249.82.x, 192.178.14.x, 74.125.x, 66.102.x, 142.250.x, 64.233.x). The Functions Framework sets `trust proxy`.
+- Not verified (needs spoofed requests to prod): whether Hosting overwrites a client-sent `fastly-client-ip`, and whether the last `X-Forwarded-For` entry is always the real peer.
+- Not changed: hosted-callback DCR (500/hour global, no per-IP limit) can by design reach the unused-client ceiling in about 10 h.

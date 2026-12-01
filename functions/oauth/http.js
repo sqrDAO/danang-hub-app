@@ -23,21 +23,36 @@ const METADATA = {
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) =>
   ({"&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;",
     "'": "&#39;"})[c]);
-const errorPage = (message) => "<!doctype html><html lang=\"en\"><head>" +
-  "<meta charset=\"utf-8\"><meta name=\"viewport\" " +
+const DEFAULT_HINT = "Go back to your AI app and add the Hub connector again.";
+const errorPage = (message, hint = DEFAULT_HINT) => "<!doctype html>" +
+  "<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" " +
   "content=\"width=device-width\"><title>Sign-in error</title></head><body>" +
-  "<h1>Can't start sign-in</h1><p>" + escapeHtml(message) + "</p><p>Go " +
-  "back to your AI app and add the Hub connector again.</p></body></html>";
+  "<h1>Can't start sign-in</h1><p>" + escapeHtml(message) + "</p><p>" +
+  escapeHtml(hint) + "</p></body></html>";
+
+// Share of requests that log their client-IP source at info level, so the
+// hosting/peer mix stays visible without one log line per request.
+const IP_LOG_SAMPLE = 0.01;
+
+// What to log about a request's client IP: [level, message] or null. Only
+// anomalies are logged every time, never the address itself.
+const ipLogEntry = ({ip, source, googlePeer}, random = Math.random) => {
+  // Every request without an address shares one "unknown" bucket.
+  if (!ip) return ["warn", "oauth: no usable client ip"];
+  // A Google address keyed as a peer: Hosting's origin addresses may have
+  // moved outside HOSTING_PEER_RANGES, or a Hosting request lost its
+  // Fastly-Client-IP. Members would then share the proxy's bucket.
+  if (googlePeer) return ["warn", "oauth: Google peer without trusted ip"];
+  return random() < IP_LOG_SAMPLE ?
+    ["info", `oauth: client ip source ${source} (sampled)`] : null;
+};
 
 // Per-IP limits key on an address the caller cannot forge (./clientIp.js).
-// The source ("hosting" or "peer", never the address) is logged so a change
-// in Hosting's origin addresses shows up as hosted traffic keyed on "peer".
 const limitedIp = (req) => {
-  const {ip, source} = clientIp(req);
-  logger.info("oauth: client ip", {path: req.path, source});
-  // Every such request shares one "unknown" bucket, so make it visible.
-  if (!ip) logger.warn("oauth: no usable client ip", {path: req.path});
-  return ip;
+  const result = clientIp(req);
+  const entry = ipLogEntry(result);
+  if (entry) logger[entry[0]](entry[1], {path: req.path});
+  return result.ip;
 };
 
 const sendResult = (res, result, cors) => {
@@ -46,7 +61,7 @@ const sendResult = (res, result, cors) => {
     res.set("Location", result.location).status(302).end();
   } else if (result.page) {
     res.set("Content-Type", "text/html; charset=utf-8")
-        .status(result.status).send(errorPage(result.page));
+        .status(result.status).send(errorPage(result.page, result.hint));
   } else {
     res.status(result.status).json(result.body);
   }
@@ -113,4 +128,4 @@ const createOauthHandler = (db, {now = () => Date.now(),
     }
   };
 
-module.exports = {createOauthHandler, escapeHtml};
+module.exports = {createOauthHandler, escapeHtml, ipLogEntry};

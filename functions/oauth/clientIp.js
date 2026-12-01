@@ -18,46 +18,72 @@
 // https://www.gstatic.com/ipranges/goog.json that do not overlap Google
 // Cloud customer ranges (cloud.json). Observed Hosting peers (Nov 2026) fall
 // in 64.233.160.0/19, 66.102.0.0/20, 66.249.64.0/19, 74.125.0.0/16,
-// 142.250.0.0/15 and 192.178.0.0/15. If Hosting ever fetches from outside
-// this list, its requests fall back to the proxy address: limits get
-// stricter (members share a proxy's bucket) but are never bypassed. The
-// `source` that clientIp returns is logged so that shows up.
+// 142.250.0.0/15 and 192.178.0.0/15; the IPv6 blocks are Google's front-end
+// equivalents. If Hosting ever fetches from outside this list, its requests
+// fall back to the proxy address: limits get stricter (members share a
+// proxy's bucket) but are never bypassed. clientIp flags `googlePeer` for a
+// "peer" request whose address is in any Google range (./googleRanges.json,
+// a copy of goog.json, Cloud included), and http.js logs it, so that drift
+// shows up. Refresh googleRanges.json from goog.json if it gets old.
 //
 // Not airtight: Apps Script UrlFetchApp also connects from these ranges and
-// lets a script set any header. register.js therefore also caps loopback DCR
-// globally, so no choice of IP can fill the unused-client ceiling.
+// lets a script set any header. register.js and authorize.js therefore also
+// have global hourly caps, so no choice of IP makes writes unbounded.
 const net = require("net");
+const GOOGLE_RANGES = require("./googleRanges.json");
 
 const HOSTING_PEER_RANGES = [
   "64.233.160.0/19", "66.102.0.0/20", "66.249.64.0/19", "72.14.192.0/18",
   "74.125.0.0/16", "108.177.0.0/17", "142.250.0.0/15", "172.217.0.0/16",
   "172.253.0.0/16", "173.194.0.0/16", "192.178.0.0/15", "209.85.128.0/17",
   "216.58.192.0/19", "216.239.32.0/19",
+  "2001:4860::/32", "2404:6800::/32", "2607:f8b0::/32", "2800:3f0::/32",
+  "2a00:1450::/32", "2c0f:fb50::/32",
 ];
-const hostingPeers = new net.BlockList();
-for (const range of HOSTING_PEER_RANGES) {
-  const [address, prefix] = range.split("/");
-  hostingPeers.addSubnet(address, Number(prefix), "ipv4");
-}
 
-// "::ffff:1.2.3.4" (IPv4-mapped) compares as 1.2.3.4.
+const blockList = (ranges) => {
+  const list = new net.BlockList();
+  for (const range of ranges) {
+    const [address, prefix] = range.split("/");
+    list.addSubnet(address, Number(prefix),
+        net.isIPv6(address) ? "ipv6" : "ipv4");
+  }
+  return list;
+};
+const hostingPeers = blockList(HOSTING_PEER_RANGES);
+const googleAddresses =
+  blockList([...GOOGLE_RANGES.ipv4, ...GOOGLE_RANGES.ipv6]);
+const inList = (list, ip) => {
+  const family = net.isIP(ip);
+  return family !== 0 && list.check(ip, family === 6 ? "ipv6" : "ipv4");
+};
+
+// Accepts "1.2.3.4", "1.2.3.4:5678", "2001:db8::1", "[2001:db8::1]:443";
+// "::ffff:1.2.3.4" (IPv4-mapped) compares as 1.2.3.4. Anything else is "".
 const normalize = (value) => {
-  const ip = String(value || "").trim().replace(/^::ffff:(?=\d+\.)/i, "");
+  let ip = String(value || "").trim();
+  const bracketed = /^\[([^\]]+)\](?::\d+)?$/.exec(ip);
+  if (bracketed) ip = bracketed[1];
+  else if (/^[\d.]+:\d+$/.test(ip)) ip = ip.slice(0, ip.lastIndexOf(":"));
+  ip = ip.replace(/^::ffff:(?=\d+\.)/i, "");
   return net.isIP(ip) ? ip : "";
 };
 
-// Last X-Forwarded-For entry; req.ip only when the header is missing
-// (emulator, tests), where nothing in front of the function could add it.
+// The last X-Forwarded-For entry. When there is no header (emulator, tests)
+// or that entry does not parse, the socket address: inside Cloud Run that is
+// the shared internal proxy, so such requests share a bucket, which is
+// stricter but never forgeable. req.ip is not a fallback: it is the
+// caller's leftmost entry.
 const peerIp = (req) => {
   const forwarded = req.headers && req.headers["x-forwarded-for"];
-  if (typeof forwarded === "string" && forwarded.trim()) {
-    return normalize(forwarded.split(",").pop());
-  }
-  return normalize(req.ip);
+  const last = typeof forwarded === "string" ?
+    normalize(forwarded.split(",").pop()) : "";
+  return last || normalize(req.socket && req.socket.remoteAddress) ||
+    (typeof forwarded === "string" ? "" : normalize(req.ip));
 };
 
-const isHostingPeer = (ip) =>
-  net.isIPv4(ip) && hostingPeers.check(ip, "ipv4");
+const isHostingPeer = (ip) => inList(hostingPeers, ip);
+const isGoogleAddress = (ip) => inList(googleAddresses, ip);
 
 // An IPv6 host usually controls a whole /64 and can pick any source address
 // in it, so IPv6 addresses are keyed on their /64 prefix.
@@ -77,17 +103,21 @@ const limitKey = (ip) => {
     prefix.join(":") + "::/64";
 };
 
-// Returns {ip, source}: source "hosting" when Fastly-Client-IP was trusted,
-// "peer" otherwise. ip is the per-IP limit key (IPv6 as its /64), and "" only
-// for a request with no usable address.
+// Returns {ip, source, googlePeer}: source "hosting" when Fastly-Client-IP
+// was trusted, "peer" otherwise. ip is the per-IP limit key (IPv6 as its
+// /64), and "" only for a request with no usable address. googlePeer marks
+// a "peer" request from a Google address, the drift signal above.
 const clientIp = (req) => {
   const peer = peerIp(req);
   const fastly = normalize(req.headers && req.headers["fastly-client-ip"]);
-  return isHostingPeer(peer) && fastly ?
-    {ip: limitKey(fastly), source: "hosting"} :
-    {ip: limitKey(peer), source: "peer"};
+  if (isHostingPeer(peer) && fastly) {
+    return {ip: limitKey(fastly), source: "hosting", googlePeer: false};
+  }
+  return {ip: limitKey(peer), source: "peer",
+    googlePeer: isGoogleAddress(peer)};
 };
 
 module.exports = {
-  clientIp, peerIp, isHostingPeer, limitKey, HOSTING_PEER_RANGES,
+  clientIp, peerIp, isHostingPeer, isGoogleAddress, limitKey, normalize,
+  HOSTING_PEER_RANGES,
 };
