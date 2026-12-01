@@ -6,7 +6,9 @@ import { useAuth } from '../../hooks/useAuth'
 import { useTheme } from '../../hooks/useTheme'
 import { discoverEIP6963Wallets, discoverSolanaWallets } from '../../services/walletAuth'
 import { toSafeRedirectPath } from '../../utils/safeRedirect'
-import useAnchoredPopover, { hidePopover } from '../../hooks/useAnchoredPopover'
+import useAnchoredPopover from '../../hooks/useAnchoredPopover'
+import { hidePopover, showPopover } from '../../utils/popover'
+import { signInWithWallet } from '../../utils/walletSignIn'
 import './Login.css'
 
 // Icon components
@@ -82,12 +84,6 @@ const walletErrorMessage = (error, t) => (
   error.code === 4001 ? t('auth.errors.walletRejected') : t('auth.errors.walletConnectFailed')
 )
 
-// The picker opens after async discovery, so the handler shows it; `source`
-// (where supported) returns focus to the wallet button when it closes.
-const showPicker = (picker, source) => {
-  if (picker?.isConnected && !picker.matches(':popover-open')) picker.showPopover({ source })
-}
-
 // Discovery result -> error, direct sign-in, or a picker to choose from.
 const openWalletChoice = async ({ discover, errors, pick, picker, source, setWalletError }) => {
   let wallets
@@ -107,7 +103,8 @@ const openWalletChoice = async ({ discover, errors, pick, picker, source, setWal
   }
   // render the options before the popover's first frame
   flushSync(() => picker.setWallets(wallets))
-  showPicker(picker.pickerRef.current, source)
+  // opens after async discovery, so the handler shows it, not popovertarget
+  showPopover(picker.pickerRef.current, source)
 }
 
 const useWalletPicker = (anchorRef) => {
@@ -134,16 +131,13 @@ const useWalletLogin = ({ loading, submitting, setSubmitting, signInWithEVMWalle
 
   const signIn = async (connect) => {
     if (submitting || loading) return
-    closeWalletPickers()
-    setSubmitting(true)
-    setWalletError('')
-    try {
-      await connect()
-    } catch (error) {
-      setWalletError(walletErrorMessage(error, t))
-    } finally {
-      setSubmitting(false)
-    }
+    await signInWithWallet({
+      pickers: [evm.pickerRef.current, solana.pickerRef.current],
+      connect,
+      setSubmitting,
+      setWalletError,
+      errorMessage: (error) => walletErrorMessage(error, t)
+    })
   }
 
   const handleSelectWallet = (wallet) => signIn(async () => {

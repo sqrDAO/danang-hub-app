@@ -9,6 +9,7 @@ import AppErrorBoundary from './components/AppErrorBoundary.jsx'
 import i18n from './i18n'
 import { shouldReloadForStaleChunk } from './utils/chunkReload'
 import { APP_COMMIT, APP_BUILT_AT } from './utils/appVersion'
+import { installPopoverFallback } from './utils/popover'
 import './styles/globals.css'
 
 const queryClient = new QueryClient({
@@ -50,6 +51,10 @@ window.addEventListener('vite:preloadError', (event) => {
   event.preventDefault()
   window.location.reload()
 })
+
+// Safari < 17 has no Popover API; the header menu, notification panel and
+// wallet pickers fall back to utils/popover (#326). A no-op elsewhere.
+installPopoverFallback()
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

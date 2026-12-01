@@ -485,6 +485,11 @@
   display: flex;
 }
 
+/* Separate rule: Safari < 17 drops any rule naming :popover-open (#326) */
+:where(.login-container) .wallet-picker[data-popover-open] {
+  display: flex;
+}
+
 [data-theme="light"] :where(.login-container) .wallet-picker {
   background: var(--surface-color);
   border-color: var(--card-border);

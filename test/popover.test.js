@@ -1,0 +1,279 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  hidePopover,
+  installPopoverFallback,
+  isPopoverOpen,
+  showPopover,
+  supportsPopover
+} from '../src/utils/popover.js'
+import { signInWithWallet } from '../src/utils/walletSignIn.js'
+
+// A minimal DOM for a browser without the Popover API (Safari < 17):
+// no showPopover/hidePopover, and `:popover-open` is a selector SyntaxError.
+class FakeDocument {
+  constructor() {
+    this.elements = []
+    this.listeners = new Map()
+    this.activeElement = null
+  }
+
+  create(attrs = {}, parent = null) {
+    const el = new FakeElement(this, attrs, parent)
+    this.elements.push(el)
+    return el
+  }
+
+  getElementById(id) {
+    return this.elements.find(el => el.id === id) ?? null
+  }
+
+  querySelectorAll(selector) {
+    assert.equal(selector, '[popover][data-popover-open]')
+    return this.elements.filter(el => el.hasAttribute('popover') && el.hasAttribute('data-popover-open'))
+  }
+
+  addEventListener(type, listener) {
+    this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener])
+  }
+
+  removeEventListener(type, listener) {
+    this.listeners.set(type, (this.listeners.get(type) ?? []).filter(l => l !== listener))
+  }
+
+  listenerCount() {
+    return [...this.listeners.values()].reduce((sum, list) => sum + list.length, 0)
+  }
+
+  // A click as the document listener sees it, after React's root handlers
+  fire(type, target, { key, defaultPrevented = false } = {}) {
+    const event = { type, target, key, defaultPrevented }
+    ;(this.listeners.get(type) ?? []).forEach(listener => listener(event))
+  }
+}
+
+class FakeElement extends EventTarget {
+  constructor(doc, attrs, parent) {
+    super()
+    this.ownerDocument = doc
+    this.parent = parent
+    this.attrs = new Map(Object.entries(attrs))
+    this.isConnected = true
+  }
+
+  get id() { return this.attrs.get('id') ?? '' }
+  getAttribute(name) { return this.attrs.has(name) ? this.attrs.get(name) : null }
+  hasAttribute(name) { return this.attrs.has(name) }
+  toggleAttribute(name, force) {
+    if (force) this.attrs.set(name, '')
+    else this.attrs.delete(name)
+  }
+
+  contains(node) {
+    for (let el = node; el; el = el.parent) if (el === this) return true
+    return false
+  }
+
+  closest(selector) {
+    assert.equal(selector, '[popovertarget]')
+    for (let el = this; el; el = el.parent) if (el.hasAttribute('popovertarget')) return el
+    return null
+  }
+
+  matches(selector) {
+    if (selector.includes(':popover-open')) throw new SyntaxError(`'${selector}' is not a valid selector`)
+    return false
+  }
+
+  focus() { this.ownerDocument.activeElement = this }
+}
+
+// Mirrors useAnchoredPopover: React state follows the toggle event.
+const trackOpen = (popover) => {
+  const state = { open: false, events: [] }
+  popover.addEventListener('beforetoggle', event => state.events.push(`before:${event.newState}`))
+  popover.addEventListener('toggle', event => {
+    state.events.push(`toggle:${event.newState}`)
+    state.open = event.newState === 'open'
+  })
+  return state
+}
+
+// Header: avatar button + user menu, and the notification bell + panel.
+const setupHeader = () => {
+  const doc = new FakeDocument()
+  const page = doc.create()
+  const menuButton = doc.create({ popovertarget: 'menu' }, page)
+  const avatar = doc.create({}, menuButton)
+  const menu = doc.create({ id: 'menu', popover: 'auto' }, page)
+  const menuItem = doc.create({}, menu)
+  const bellButton = doc.create({ popovertarget: 'bell' }, page)
+  const bell = doc.create({ id: 'bell', popover: 'auto' }, page)
+  const uninstall = installPopoverFallback(doc, false)
+  return { doc, page, menuButton, avatar, menu, menuItem, bellButton, bell, uninstall }
+}
+
+const withHTMLElement = (proto, fn) => {
+  const had = Object.hasOwn(globalThis, 'HTMLElement')
+  const previous = globalThis.HTMLElement
+  globalThis.HTMLElement = function HTMLElement() {}
+  globalThis.HTMLElement.prototype = proto
+  try {
+    return fn()
+  } finally {
+    if (had) globalThis.HTMLElement = previous
+    else delete globalThis.HTMLElement
+  }
+}
+
+test('without the Popover API, the guarded helpers never run :popover-open', () => {
+  const el = new FakeDocument().create({ popover: 'auto' })
+  assert.throws(() => el.matches(':popover-open'), SyntaxError)
+  assert.equal(el.showPopover, undefined)
+  assert.doesNotThrow(() => hidePopover(el))
+  assert.equal(isPopoverOpen(el), false)
+  assert.doesNotThrow(() => hidePopover(null))
+})
+
+test('supportsPopover follows HTMLElement.prototype.showPopover', () => {
+  assert.equal(withHTMLElement({}, supportsPopover), false)
+  assert.equal(withHTMLElement({ showPopover() {} }, supportsPopover), true)
+})
+
+test('fallback show/hide flips the attribute and fires beforetoggle then toggle', () => {
+  const el = new FakeDocument().create({ popover: 'auto' })
+  const state = trackOpen(el)
+  showPopover(el)
+  assert.equal(isPopoverOpen(el), true)
+  assert.equal(state.open, true)
+  showPopover(el)
+  hidePopover(el)
+  assert.equal(isPopoverOpen(el), false)
+  assert.deepEqual(state.events, ['before:open', 'toggle:open', 'before:closed', 'toggle:closed'])
+})
+
+test('wallet sign-in reaches connect() without the Popover API, open picker or not', async () => {
+  const doc = new FakeDocument()
+  const evmPicker = doc.create({ popover: 'auto' })
+  const solanaPicker = doc.create({ popover: 'auto' })
+  showPopover(evmPicker)
+  const calls = []
+  await signInWithWallet({
+    pickers: [evmPicker, solanaPicker],
+    connect: async () => calls.push('connect'),
+    setSubmitting: value => calls.push(`submitting:${value}`),
+    setWalletError: value => calls.push(`error:${value}`),
+    errorMessage: () => 'failed'
+  })
+  assert.deepEqual(calls, ['submitting:true', 'error:', 'connect', 'submitting:false'])
+  assert.equal(isPopoverOpen(evmPicker), false)
+})
+
+test('wallet sign-in still reports a failed connect()', async () => {
+  const errors = []
+  await signInWithWallet({
+    pickers: [null, null],
+    connect: async () => { throw Object.assign(new Error('nope'), { code: 4001 }) },
+    setSubmitting: () => {},
+    setWalletError: value => errors.push(value),
+    errorMessage: error => `code ${error.code}`
+  })
+  assert.deepEqual(errors, ['', 'code 4001'])
+})
+
+test('header menu opens from its popovertarget button and closes on a second click', () => {
+  const { doc, menu, avatar, uninstall } = setupHeader()
+  const state = trackOpen(menu)
+  doc.fire('pointerdown', avatar)
+  doc.fire('click', avatar)
+  assert.equal(state.open, true)
+  doc.fire('pointerdown', avatar)
+  doc.fire('click', avatar)
+  assert.equal(state.open, false)
+  uninstall()
+  assert.equal(doc.listenerCount(), 0)
+})
+
+test('notification bell opens, and opening it closes the user menu', () => {
+  const { doc, menu, bell, menuButton, bellButton } = setupHeader()
+  const menuState = trackOpen(menu)
+  const bellState = trackOpen(bell)
+  doc.fire('click', menuButton)
+  doc.fire('click', bellButton) // keyboard activation: no pointerdown
+  assert.equal(bellState.open, true)
+  assert.equal(menuState.open, false)
+  doc.fire('click', bellButton)
+  assert.equal(bellState.open, false)
+})
+
+test('a click inside the menu keeps it open; outside or Esc closes it', () => {
+  const { doc, page, menu, menuButton, menuItem } = setupHeader()
+  doc.fire('click', menuButton)
+  doc.fire('pointerdown', menuItem)
+  assert.equal(isPopoverOpen(menu), true)
+  doc.fire('pointerdown', page)
+  assert.equal(isPopoverOpen(menu), false)
+  doc.fire('click', menuButton)
+  doc.fire('keydown', page, { key: 'Enter' })
+  assert.equal(isPopoverOpen(menu), true)
+  doc.fire('keydown', page, { key: 'Escape' })
+  assert.equal(isPopoverOpen(menu), false)
+})
+
+test('closing returns focus to the invoker only when focus was inside', () => {
+  const { doc, page, menu, menuButton, menuItem } = setupHeader()
+  doc.fire('click', menuButton)
+  menuItem.focus()
+  doc.fire('keydown', page, { key: 'Escape' })
+  assert.equal(doc.activeElement, menuButton)
+  doc.fire('click', menuButton)
+  page.focus()
+  hidePopover(menu)
+  assert.equal(doc.activeElement, page)
+})
+
+test('a prevented click (Login wallet button) does not toggle its picker', () => {
+  const doc = new FakeDocument()
+  const button = doc.create({ popovertarget: 'evm' })
+  const picker = doc.create({ id: 'evm', popover: 'auto' })
+  installPopoverFallback(doc, false)
+  doc.fire('click', button, { defaultPrevented: true })
+  assert.equal(isPopoverOpen(picker), false)
+  // the handler opens it after discovery; a pointerdown on its button keeps it
+  showPopover(picker, button)
+  doc.fire('pointerdown', button)
+  assert.equal(isPopoverOpen(picker), true)
+})
+
+test('manual popovers are left alone by light dismiss and Esc', () => {
+  const doc = new FakeDocument()
+  const toast = doc.create({ popover: 'manual' })
+  installPopoverFallback(doc, false)
+  showPopover(toast)
+  doc.fire('pointerdown', doc.create())
+  doc.fire('keydown', doc.create(), { key: 'Escape' })
+  assert.equal(isPopoverOpen(toast), true)
+})
+
+test('with the Popover API, the helpers use the native methods and no fallback installs', () => {
+  const calls = []
+  let open = false
+  const native = {
+    isConnected: true,
+    showPopover: options => { calls.push(['show', options]); open = true },
+    hidePopover: () => { calls.push(['hide']); open = false },
+    matches: selector => selector === ':popover-open' && open,
+    hasAttribute: () => false
+  }
+  const source = {}
+  showPopover(native, source)
+  showPopover(native, source)
+  assert.equal(isPopoverOpen(native), true)
+  hidePopover(native)
+  hidePopover(native)
+  assert.deepEqual(calls, [['show', { source }], ['hide']])
+
+  const doc = new FakeDocument()
+  withHTMLElement({ showPopover() {} }, () => installPopoverFallback(doc))()
+  assert.equal(doc.listenerCount(), 0)
+})

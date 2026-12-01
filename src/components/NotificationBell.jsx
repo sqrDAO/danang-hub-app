@@ -8,7 +8,8 @@ import { formatHubDateTimeCompact } from '../utils/timezone'
 import { appLocale } from '../utils/appLocale'
 import { deskPlanCopyPrefix, isDeskPlan } from '../utils/deskPlans'
 import { MONTHLY_DESK_HOURS, MONTHLY_HOURS_LIMIT_REASON } from '../utils/monthlyHours'
-import useAnchoredPopover, { hidePopover } from '../hooks/useAnchoredPopover'
+import useAnchoredPopover from '../hooks/useAnchoredPopover'
+import { hidePopover } from '../utils/popover'
 import './NotificationBell.css'
 
 const BellIcon = () => (

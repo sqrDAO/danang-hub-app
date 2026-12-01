@@ -15,9 +15,20 @@
   pointer-events: none;
 }
 
-.toast-container:popover-open,
+.toast-container:popover-open {
+  display: flex;
+}
+
+/* Separate rules: Safari < 17 drops any rule naming :popover-open (#326),
+   and there the container is a plain fixed box that is always rendered */
 .toast-container:not([popover]) {
   display: flex;
+}
+
+@supports not selector(:popover-open) {
+  .toast-container {
+    display: flex;
+  }
 }
 
 .toast-container::backdrop {
