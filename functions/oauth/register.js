@@ -4,6 +4,7 @@ const {HOUR, LIFETIME, LIMITS} = require("./config");
 const {
   sha256, randomHex, ts, isAllowedRedirect, isHostedRedirect, loopbackParts,
 } = require("./util");
+const {networkKey} = require("./clientIp");
 
 const GRANTS = ["authorization_code", "refresh_token"];
 const UNUSED_DOC = "dcr-unused";
@@ -78,47 +79,68 @@ const pruneBuckets = (buckets, hour) => Object.fromEntries(
         .filter(([key]) => Number(key) > hour - UNUSED_WINDOW_HOURS));
 
 // Hosted callbacks (Claude, ChatGPT) come from shared egress IPs, so they
-// share one global hourly cap; any loopback redirect is limited per IP.
-const limitFor = (uris, ip, hour) => {
+// share one global hourly cap. Any loopback redirect is limited per IP and,
+// because an IP can still be borrowed or rotated (#327), by a global
+// loopback cap too. Returns the buckets to check, all of which must pass.
+// An IPv6 key also counts against its /48 (./clientIp.js networkKey).
+const limitsFor = (uris, ip, hour) => {
   const loopback = uris.some((uri) => loopbackParts(uri));
-  return loopback ?
-    {id: `dcr-ip-${sha256(String(ip || "unknown")).slice(0, 16)}-${hour}`,
-      max: LIMITS.loopbackPerIpHour, hosted: false} :
-    {id: `dcr-hosted-${hour}`, max: LIMITS.hostedPerHour, hosted: true};
+  if (!loopback) {
+    return [{id: `dcr-hosted-${hour}`, max: LIMITS.hostedPerHour,
+      warn: "oauth: hosted DCR at 50% of hourly cap"}];
+  }
+  const key = ip || "unknown";
+  const network = networkKey(key);
+  return [
+    {id: `dcr-ip-${sha256(String(key)).slice(0, 16)}-${hour}`,
+      max: LIMITS.loopbackPerIpHour},
+    ...(network ? [{id: `dcr-net-${sha256(network).slice(0, 16)}-${hour}`,
+      max: LIMITS.loopbackPerIpHour}] : []),
+    {id: `dcr-loopback-${hour}`, max: LIMITS.loopbackPerHour,
+      warn: "oauth: loopback DCR at 50% of global hourly cap"},
+  ];
 };
 
 const registerClient = async (db, body, {ip, now = Date.now()} = {}) => {
   const {metadata, error} = validateMetadata(body);
   if (error) return error;
   const hour = Math.floor(now / HOUR);
-  const limit = limitFor(metadata.redirectUris, ip, hour);
   const limits = db.collection("oauthRateLimits");
-  const limitRef = limits.doc(limit.id);
+  const buckets = limitsFor(metadata.redirectUris, ip, hour)
+      .map((limit) => ({...limit, ref: limits.doc(limit.id)}));
   const unusedRef = limits.doc(UNUSED_DOC);
   const clientId = "dhc_" + randomHex(16);
   const retryHour = String(Math.ceil(((hour + 1) * HOUR - now) / 1000));
-  return db.runTransaction(async (tx) => {
-    const counter = (await tx.get(limitRef)).data();
+  // Warnings are logged after the transaction: Firestore may rerun it.
+  const warnings = [];
+  const result = await db.runTransaction(async (tx) => {
+    warnings.length = 0;
+    const counts = [];
+    for (const bucket of buckets) {
+      const counter = (await tx.get(bucket.ref)).data();
+      counts.push((counter && counter.count) || 0);
+    }
     const unused = (await tx.get(unusedRef)).data() || {};
     if (unusedCount(unused.buckets, hour) >= LIMITS.unusedClients) {
       return fail(503, "temporarily_unavailable",
           "Too many unused clients; try again later.",
           {"Retry-After": "3600"});
     }
-    const count = (counter && counter.count) || 0;
-    if (count >= limit.max) {
+    if (buckets.some((bucket, i) => counts[i] >= bucket.max)) {
       return fail(429, "temporarily_unavailable",
           "Registration limit reached; try again later.",
           {"Retry-After": retryHour});
     }
-    if (limit.hosted && count + 1 === limit.max / 2) {
-      logger.warn("oauth: hosted DCR at 50% of hourly cap", {hour});
-    }
-    tx.set(limitRef, {count: count + 1,
-      expiresAt: ts((hour + 2) * HOUR)});
-    const buckets = pruneBuckets(unused.buckets, hour);
-    buckets[hour] = (buckets[hour] || 0) + 1;
-    tx.set(unusedRef, {buckets});
+    buckets.forEach((bucket, i) => {
+      if (bucket.warn && counts[i] + 1 === bucket.max / 2) {
+        warnings.push(bucket.warn);
+      }
+      tx.set(bucket.ref, {count: counts[i] + 1,
+        expiresAt: ts((hour + 2) * HOUR)});
+    });
+    const unusedBuckets = pruneBuckets(unused.buckets, hour);
+    unusedBuckets[hour] = (unusedBuckets[hour] || 0) + 1;
+    tx.set(unusedRef, {buckets: unusedBuckets});
     tx.set(db.collection("oauthClients").doc(clientId), {
       ...metadata, createdAt: now, registeredHour: hour, usedAt: null,
       hosted: metadata.redirectUris.every(isHostedRedirect),
@@ -134,6 +156,8 @@ const registerClient = async (db, body, {ip, now = Date.now()} = {}) => {
       token_endpoint_auth_method: "none",
     }};
   });
+  for (const message of warnings) logger.warn(message, {hour});
+  return result;
 };
 
 module.exports = {
