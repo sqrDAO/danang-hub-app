@@ -39,12 +39,17 @@ const IP_LOG_SAMPLE = 0.01;
 const ipLogEntry = ({ip, source, googlePeer}, random = Math.random) => {
   // Every request without an address shares one "unknown" bucket.
   if (!ip) return ["warn", "oauth: no usable client ip"];
-  // A Google address keyed as a peer: Hosting's origin addresses may have
-  // moved outside HOSTING_PEER_RANGES, or a Hosting request lost its
+  // Google's own address keyed as a peer: Hosting's origin addresses may
+  // have moved outside HOSTING_PEER_RANGES, or a Hosting request lost its
   // Fastly-Client-IP. Members would then share the proxy's bucket.
-  if (googlePeer) return ["warn", "oauth: Google peer without trusted ip"];
-  return random() < IP_LOG_SAMPLE ?
-    ["info", `oauth: client ip source ${source} (sampled)`] : null;
+  if (googlePeer === "google") {
+    return ["warn", "oauth: Google peer without trusted ip"];
+  }
+  if (random() >= IP_LOG_SAMPLE) return null;
+  // Any GCP host can send these, so they are sampled like normal traffic.
+  return googlePeer === "cloud" ?
+    ["warn", "oauth: Google Cloud peer (sampled)"] :
+    ["info", `oauth: client ip source ${source} (sampled)`];
 };
 
 // Per-IP limits key on an address the caller cannot forge (./clientIp.js).

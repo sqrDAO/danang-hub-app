@@ -21,10 +21,12 @@
 // 142.250.0.0/15 and 192.178.0.0/15; the IPv6 blocks are Google's front-end
 // equivalents. If Hosting ever fetches from outside this list, its requests
 // fall back to the proxy address: limits get stricter (members share a
-// proxy's bucket) but are never bypassed. clientIp flags `googlePeer` for a
-// "peer" request whose address is in any Google range (./googleRanges.json,
-// a copy of goog.json, Cloud included), and http.js logs it, so that drift
-// shows up. Refresh googleRanges.json from goog.json if it gets old.
+// proxy's bucket) but are never bypassed. clientIp reports `googlePeer` for a
+// "peer" request from a Google address (./googleRanges.json, from goog.json
+// and cloud.json): "google" for Google's own non-Cloud ranges, the drift
+// signal, and "cloud" for Google Cloud customer ranges, which any GCP host
+// (an MCP client, or an attacker) uses. http.js logs both. Refresh
+// googleRanges.json from those two lists if it gets old.
 //
 // Not airtight: Apps Script UrlFetchApp also connects from these ranges and
 // lets a script set any header. register.js and authorize.js therefore also
@@ -53,6 +55,8 @@ const blockList = (ranges) => {
 const hostingPeers = blockList(HOSTING_PEER_RANGES);
 const googleAddresses =
   blockList([...GOOGLE_RANGES.ipv4, ...GOOGLE_RANGES.ipv6]);
+const googleOwnAddresses =
+  blockList([...GOOGLE_RANGES.nonCloudIpv4, ...GOOGLE_RANGES.nonCloudIpv6]);
 const inList = (list, ip) => {
   const family = net.isIP(ip);
   return family !== 0 && list.check(ip, family === 6 ? "ipv6" : "ipv4");
@@ -83,7 +87,11 @@ const peerIp = (req) => {
 };
 
 const isHostingPeer = (ip) => inList(hostingPeers, ip);
-const isGoogleAddress = (ip) => inList(googleAddresses, ip);
+// "google" (Google's own ranges), "cloud" (Google Cloud customers) or false.
+const googleKind = (ip) => {
+  if (inList(googleOwnAddresses, ip)) return "google";
+  return inList(googleAddresses, ip) ? "cloud" : false;
+};
 
 // An IPv6 host usually controls a whole /64 and can pick any source address
 // in it, so IPv6 addresses are keyed on their /64 prefix.
@@ -103,10 +111,19 @@ const limitKey = (ip) => {
     prefix.join(":") + "::/64";
 };
 
+// One allocation (often a /48) holds thousands of /64s, so IPv6 limit keys
+// also count against their /48. Returns that key, or null for IPv4 and
+// embedded-IPv4 keys.
+const networkKey = (key) => {
+  const match = /^([0-9a-f]+):([0-9a-f]+):([0-9a-f]+):[0-9a-f]+::\/64$/
+      .exec(String(key || ""));
+  return match ? `${match[1]}:${match[2]}:${match[3]}::/48` : null;
+};
+
 // Returns {ip, source, googlePeer}: source "hosting" when Fastly-Client-IP
 // was trusted, "peer" otherwise. ip is the per-IP limit key (IPv6 as its
-// /64), and "" only for a request with no usable address. googlePeer marks
-// a "peer" request from a Google address, the drift signal above.
+// /64), and "" only for a request with no usable address. googlePeer is
+// googleKind of a "peer" request's address (see above).
 const clientIp = (req) => {
   const peer = peerIp(req);
   const fastly = normalize(req.headers && req.headers["fastly-client-ip"]);
@@ -114,10 +131,11 @@ const clientIp = (req) => {
     return {ip: limitKey(fastly), source: "hosting", googlePeer: false};
   }
   return {ip: limitKey(peer), source: "peer",
-    googlePeer: isGoogleAddress(peer)};
+    googlePeer: googleKind(peer)};
 };
 
 module.exports = {
-  clientIp, peerIp, isHostingPeer, isGoogleAddress, limitKey, normalize,
+  clientIp, peerIp, isHostingPeer, googleKind, limitKey, networkKey,
+  normalize,
   HOSTING_PEER_RANGES,
 };

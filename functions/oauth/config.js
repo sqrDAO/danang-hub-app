@@ -45,12 +45,16 @@ const LIMITS = {
   loopbackPerHour: 100,
   // Stored /oauth/authorize requests (#327). Per browser (IP + the
   // __session binding cookie, when the browser already has one): one
-  // person's retries. Per IP: a full Hub event room behind one NAT address,
-  // most arriving without a cookie. Global: a ceiling on writes when IPs are
-  // rotated (Apps Script, or a forged Fastly-Client-IP); logged at 50%.
+  // person's retries. Per IP, and per IPv6 /48: a full Hub event room
+  // behind one NAT address, most arriving without a cookie. Global: a
+  // ceiling on writes when IPs are rotated (Apps Script, or a forged
+  // Fastly-Client-IP), logged at 50%. The tradeoff: 40 rotated keys (IPv4
+  // addresses or /48s) can fill it and stop every sign-in until the hour
+  // ends; a lower cap is cheaper to hit, a higher one costs more writes
+  // (about 4 per request: 80k an hour at the cap, a few dollars a day).
   authorizePerBrowserHour: 30,
   authorizePerIpHour: 500,
-  authorizePerHour: 3000,
+  authorizePerHour: 20000,
   unusedClients: 5000,
   clientName: 64,
   redirectUris: 5,

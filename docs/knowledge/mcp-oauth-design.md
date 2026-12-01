@@ -190,9 +190,10 @@ connection anyway, and the page is the only phishing defense.
     ranges), otherwise that last entry (the socket address if it does not
     parse); IPv6 addresses are keyed on their /64. The raw function URL is
     public, so `fastly-client-ip` and the leading `X-Forwarded-For` entries
-    (Express `req.ip`) are caller-supplied. A "peer" request from any Google
-    range logs `oauth: Google peer without trusted ip`, the sign that
-    Hosting's addresses moved.
+    (Express `req.ip`) are caller-supplied. A "peer" request from a Google
+    range that is Google's own (not Cloud) logs `oauth: Google peer without
+    trusted ip`, the sign that Hosting's addresses moved; Google Cloud peers
+    are only logged in the 1 % sample.
   - Unused clients expire: `expiresAt` is set to 1 day after registration and
     pushed to 30 days after each successful token exchange; Firestore TTL
     deletes the rest.
@@ -344,7 +345,7 @@ in the deploy runbook). README Firestore collections table updated.
 - Token theft: hashed storage, 1 h access tokens, rotating refresh with reuse detection, revocation in Profile.
 - Cross-resource token use: `aud` check; `dhm_` and `dha_` namespaces distinct.
 - Clickjacking consent: existing `frame-ancestors 'self'`.
-- DCR spam / Firestore cost: global cap for hosted callbacks, per-IP cap for loopback only, TTL expiry, unused-client ceiling, allowlist. `/oauth/authorize` stores at most 30 requests per browser (IP + `__session`), 500 per IP and 3,000 in total per hour (`oauthRateLimits/authz-br-…`, `authz-ip-…`, `authz-<hour>`; 429 page naming the retry time; warning at 50 % of the total). Per-IP keys use the unforgeable peer unless the request came through Hosting (#327). Residual: Apps Script `UrlFetchApp` connects from the same Google ranges as Hosting and can set any header, so per-IP keys can still be rotated from there; the global loopback and authorize caps bound what that buys, at the cost of locking those flows out until the hour ends.
+- DCR spam / Firestore cost: global cap for hosted callbacks, per-IP cap for loopback only, TTL expiry, unused-client ceiling, allowlist. `/oauth/authorize` stores at most 30 requests per browser (IP + `__session`), 500 per IP or IPv6 /48 and 20,000 in total per hour (`oauthRateLimits/authz-br-…`, `authz-ip-…`, `authz-net-…`, `authz-<hour>`; 429 page naming the retry time; warning at 50 % of the total; 503 page on transaction contention). Loopback DCR also counts per IPv6 /48 (`dcr-net-…`). Per-IP keys use the unforgeable peer unless the request came through Hosting (#327). Residual: Apps Script `UrlFetchApp` connects from the same Google ranges as Hosting and can set any header, so per-IP keys can still be rotated from there; the global loopback and authorize caps bound what that buys, at the cost of locking those flows out until the hour ends.
 - CSRF on consent: approval needs the member's Firebase ID token in the POST body (a cross-site page cannot obtain it), the `Origin` must be `https://app.danangblockchainhub.com`, and the binding cookie is `SameSite=Lax`; the request is single use.
 - Consent link forwarding (found in phase 3 review): an attacker starts a sign-in from their own connector (for example their ChatGPT callback, which the allowlist accepts) and sends the member the `/oauth/consent?request=<id>` link; approving would send the code and the attacker's `state` to the attacker's callback. Mitigation: the request is bound to the browser that hit `/oauth/authorize` (HttpOnly `__session` cookie, SHA-256 on the request), and describe, approve and deny from any other browser fail with 403 without consuming the request. Sign-in and email verification inside the same browser keep the cookie. Residual: someone who controls a `danangblockchainhub.com` subdomain could toss a cookie (a `__Host-` name would stop that, but Hosting forwards only `__session`); and a verification link opened in another browser (for example the phone's mail app) lands there, so the member returns to the original tab.
 

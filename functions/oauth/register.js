@@ -4,6 +4,7 @@ const {HOUR, LIFETIME, LIMITS} = require("./config");
 const {
   sha256, randomHex, ts, isAllowedRedirect, isHostedRedirect, loopbackParts,
 } = require("./util");
+const {networkKey} = require("./clientIp");
 
 const GRANTS = ["authorization_code", "refresh_token"];
 const UNUSED_DOC = "dcr-unused";
@@ -81,15 +82,23 @@ const pruneBuckets = (buckets, hour) => Object.fromEntries(
 // share one global hourly cap. Any loopback redirect is limited per IP and,
 // because an IP can still be borrowed or rotated (#327), by a global
 // loopback cap too. Returns the buckets to check, all of which must pass.
+// An IPv6 key also counts against its /48 (./clientIp.js networkKey).
 const limitsFor = (uris, ip, hour) => {
   const loopback = uris.some((uri) => loopbackParts(uri));
-  return loopback ? [
-    {id: `dcr-ip-${sha256(String(ip || "unknown")).slice(0, 16)}-${hour}`,
+  if (!loopback) {
+    return [{id: `dcr-hosted-${hour}`, max: LIMITS.hostedPerHour,
+      warn: "oauth: hosted DCR at 50% of hourly cap"}];
+  }
+  const key = ip || "unknown";
+  const network = networkKey(key);
+  return [
+    {id: `dcr-ip-${sha256(String(key)).slice(0, 16)}-${hour}`,
       max: LIMITS.loopbackPerIpHour},
+    ...(network ? [{id: `dcr-net-${sha256(network).slice(0, 16)}-${hour}`,
+      max: LIMITS.loopbackPerIpHour}] : []),
     {id: `dcr-loopback-${hour}`, max: LIMITS.loopbackPerHour,
       warn: "oauth: loopback DCR at 50% of global hourly cap"},
-  ] : [{id: `dcr-hosted-${hour}`, max: LIMITS.hostedPerHour,
-    warn: "oauth: hosted DCR at 50% of hourly cap"}];
+  ];
 };
 
 const registerClient = async (db, body, {ip, now = Date.now()} = {}) => {
@@ -102,7 +111,10 @@ const registerClient = async (db, body, {ip, now = Date.now()} = {}) => {
   const unusedRef = limits.doc(UNUSED_DOC);
   const clientId = "dhc_" + randomHex(16);
   const retryHour = String(Math.ceil(((hour + 1) * HOUR - now) / 1000));
-  return db.runTransaction(async (tx) => {
+  // Warnings are logged after the transaction: Firestore may rerun it.
+  const warnings = [];
+  const result = await db.runTransaction(async (tx) => {
+    warnings.length = 0;
     const counts = [];
     for (const bucket of buckets) {
       const counter = (await tx.get(bucket.ref)).data();
@@ -121,7 +133,7 @@ const registerClient = async (db, body, {ip, now = Date.now()} = {}) => {
     }
     buckets.forEach((bucket, i) => {
       if (bucket.warn && counts[i] + 1 === bucket.max / 2) {
-        logger.warn(bucket.warn, {hour});
+        warnings.push(bucket.warn);
       }
       tx.set(bucket.ref, {count: counts[i] + 1,
         expiresAt: ts((hour + 2) * HOUR)});
@@ -144,6 +156,8 @@ const registerClient = async (db, body, {ip, now = Date.now()} = {}) => {
       token_endpoint_auth_method: "none",
     }};
   });
+  for (const message of warnings) logger.warn(message, {hour});
+  return result;
 };
 
 module.exports = {

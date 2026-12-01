@@ -7,6 +7,7 @@ const {sha256, randomHex, ts, expired, redirectMatches, CHALLENGE} =
   require("./util");
 const {readBrowserId, browserCookie} = require("./browser");
 const {isUrlClientId, resolveCimdClient} = require("./cimd");
+const {networkKey} = require("./clientIp");
 
 const CLIENT_ID = /^dhc_[a-f0-9]{32}$/;
 
@@ -90,10 +91,15 @@ const hashKey = (value) => sha256(String(value)).slice(0, 16);
 const requestLimits = (db, {ip, browserId, now}) => {
   const hour = Math.floor(now / HOUR);
   const key = ip || "unknown";
+  const network = networkKey(key);
   const buckets = [
-    {id: `authz-${hour}`, max: LIMITS.authorizePerHour, warn: true},
+    {id: `authz-${hour}`, max: LIMITS.authorizePerHour, global: true},
     {id: `authz-ip-${hashKey(key)}-${hour}`, max: LIMITS.authorizePerIpHour},
   ];
+  if (network) {
+    buckets.push({id: `authz-net-${hashKey(network)}-${hour}`,
+      max: LIMITS.authorizePerIpHour});
+  }
   if (browserId) {
     buckets.push({id: `authz-br-${hashKey(`${key} ${browserId}`)}-${hour}`,
       max: LIMITS.authorizePerBrowserHour});
@@ -110,30 +116,39 @@ const requestLimits = (db, {ip, browserId, now}) => {
 const hubClock = (millis) => new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit",
 }).format(new Date(millis));
-const tooMany = (retryAt, now) => ({
-  status: 429, page: "Too many sign-in attempts from this network.",
+const tooMany = (retryAt, now, global) => ({
+  status: 429,
+  page: global ? "The Hub is getting too many sign-in attempts right now." :
+    "Too many sign-in attempts from this network.",
   hint: `Wait until ${hubClock(retryAt)} (Da Nang time), then try again ` +
     "from your AI app.",
   headers: {"Retry-After": String(Math.ceil((retryAt - now) / 1000))},
 });
 
-// Reads every bucket, then counts the request in all of them; false (and
-// no writes) when any is full.
+// Reads every bucket, then counts the request in all of them. Returns
+// {ok: false, global} (and writes nothing) when a bucket is full, else
+// {ok: true, half} where half means the global bucket just reached 50%.
+// No logging here: Firestore may run the callback more than once.
 const takeSlot = async (tx, limits) => {
   const counts = [];
   for (const bucket of limits.buckets) {
     const counter = (await tx.get(bucket.ref)).data();
     counts.push((counter && counter.count) || 0);
   }
-  if (limits.buckets.some((b, i) => counts[i] >= b.max)) return false;
+  const full = limits.buckets.filter((b, i) => counts[i] >= b.max);
+  if (full.length) return {ok: false, global: full.some((b) => b.global)};
+  let half = false;
   limits.buckets.forEach((bucket, i) => {
-    if (bucket.warn && counts[i] + 1 === bucket.max / 2) {
-      logger.warn("oauth: authorize at 50% of global hourly cap");
-    }
+    if (bucket.global && counts[i] + 1 === bucket.max / 2) half = true;
     tx.set(bucket.ref, {count: counts[i] + 1, expiresAt: limits.expiresAt});
   });
-  return true;
+  return {ok: true, half};
 };
+
+// gRPC ABORTED: the transaction lost too many retries to contention on the
+// shared counters (a burst of sign-ins at once).
+const isContention = (error) => error && (error.code === 10 ||
+  error.code === "aborted" || error.code === "ABORTED");
 
 // `cookie` is the request's Cookie header (browser binding, ./browser.js).
 // `fetchCimd` replaces fetch for CIMD documents (tests). `ip` is the client
@@ -162,19 +177,30 @@ const authorize = async (db, query, {now = Date.now(), cookie,
   const browserId = knownBrowser || randomHex(32);
   const ref = db.collection("oauthRequests").doc(id);
   const limits = requestLimits(db, {ip, browserId: knownBrowser, now});
-  const allowed = await db.runTransaction(async (tx) => {
-    if (!(await takeSlot(tx, limits))) return false;
-    tx.set(ref, {
-      clientId: q.client_id, redirectUri: q.redirect_uri,
-      codeChallenge: q.code_challenge, resource: RESOURCE,
-      scope: checkScope(q.scope), state: q.state === undefined ?
-        null : q.state,
-      browserHash: sha256(browserId), ...cimdFields(client),
-      createdAt: now, expiresAt: ts(now + LIFETIME.request),
+  let slot;
+  try {
+    slot = await db.runTransaction(async (tx) => {
+      const taken = await takeSlot(tx, limits);
+      if (!taken.ok) return taken;
+      tx.set(ref, {
+        clientId: q.client_id, redirectUri: q.redirect_uri,
+        codeChallenge: q.code_challenge, resource: RESOURCE,
+        scope: checkScope(q.scope), state: q.state === undefined ?
+          null : q.state,
+        browserHash: sha256(browserId), ...cimdFields(client),
+        createdAt: now, expiresAt: ts(now + LIFETIME.request),
+      });
+      return taken;
     });
-    return true;
-  });
-  if (!allowed) return tooMany(limits.retryAt, now);
+  } catch (error) {
+    if (!isContention(error)) throw error;
+    logger.warn("oauth: authorize transaction contention");
+    return {...errorPage("The Hub is busy with other sign-ins.", 503),
+      hint: "Wait a minute, then try again from your AI app.",
+      headers: {"Retry-After": "60"}};
+  }
+  if (slot.half) logger.warn("oauth: authorize at 50% of global hourly cap");
+  if (!slot.ok) return tooMany(limits.retryAt, now, slot.global);
   return {status: 302, headers: {"Set-Cookie": browserCookie(browserId)},
     location: `${ISSUER}/oauth/consent?request=${id}`};
 };
