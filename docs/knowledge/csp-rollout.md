@@ -19,6 +19,11 @@ tests do not exercise browser CSP enforcement.
   and embedding ancestors are restricted to same origin.
 - Wallet signing uses injected providers. Do not add arbitrary wallet origins
   to fix extension-generated violations.
+- The one exception is the Solana Mobile Wallet Adapter on Android (#324): it
+  talks to the wallet app on the same phone over `ws://localhost:<random port>`
+  and calls `fetch("http://localhost")` to raise Chrome's local network
+  permission prompt. `connect-src` allows exactly `http://localhost` and
+  `ws://localhost:*` for that; both stay on the device.
 - There is no remote report collector. Inspect DevTools Console/Issues and
   Network with Preserve log enabled. Record directive and origin only, never
   tokens, query strings, account details or script samples.
