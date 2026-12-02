@@ -1,15 +1,16 @@
 // Match the calendar date separately so Date.parse cannot silently roll an
 // impossible day into the next month. Keep fractional seconds to nanoseconds.
-const isoCreationTime = /^([+-]\d{6}-\d\d-\d\d|\d{4}-\d\d-\d\d)(?:T\d\d:\d\d(?::\d\d(?:\.(\d{1,9}))?)?(?:Z|[+-]\d\d:?\d\d)?)?$/i
+const isoCreationTime = /^([+-]\d{6}-\d\d-\d\d|\d{4}-\d\d-\d\d)(?:T\d\d:\d\d(?::\d\d(?:\.(\d{1,9}))?)?(Z|[+-]\d\d:?\d\d)?)?$/i
 
 const stringTime = (value) => {
   const match = isoCreationTime.exec(value)
   if (!match) return -Infinity
-  const [, calendarDate, fraction = ''] = match
+  const [, calendarDate, fraction = '', offset] = match
   const midnight = new Date(calendarDate + 'T00:00:00Z')
   if (!Number.isFinite(midnight.getTime()) || midnight.toISOString().split('T')[0] !== calendarDate) return -Infinity
 
-  const millis = Date.parse(value)
+  // ISO dates already parse as UTC. Give offset-free date-times the same convention.
+  const millis = Date.parse(value === calendarDate || offset ? value : value + 'Z')
   if (!Number.isFinite(millis)) return -Infinity
   return BigInt(millis) * 1000000n + BigInt(fraction.padEnd(9, '0').slice(3))
 }
