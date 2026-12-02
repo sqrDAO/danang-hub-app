@@ -9,6 +9,7 @@ import {
 } from 'firebase/firestore'
 import { db } from './firebase'
 import { getBookings } from './bookings'
+import { deleteMemberAccount } from './functions'
 import { LOCAL_DEV_MODE } from '../utils/localDevMode'
 import { getLocalMember, listLocalMembers, updateLocalMember } from './localDevStore'
 import { getEvents } from './events'
@@ -101,7 +102,11 @@ export const updateMemberLocale = async (uid, locale) => {
   }
 }
 
+// Deletion runs server-side so it also removes the member's Auth account,
+// files, tokens and notifications and anonymizes their bookings (#356).
+// Local dev mode has no functions, so it drops only the profile doc.
 export const deleteMember = async (uid) => {
+  if (!LOCAL_DEV_MODE) return deleteMemberAccount(uid)
   const memberRef = doc(db, MEMBERS_COLLECTION, uid)
   await deleteDoc(memberRef)
 }

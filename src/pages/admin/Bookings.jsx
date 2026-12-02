@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { bookingMemberName } from '../../utils/deletedMember'
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { useInvalidateQueries } from '../../hooks/useInvalidateQueries'
 import Layout from '../../components/Layout'
@@ -65,10 +66,6 @@ const getTodayStart = () => {
   return todayStart
 }
 
-const getMemberName = (members, memberId) => {
-  const member = members.find(m => m.id === memberId)
-  return member?.displayName || memberId
-}
 
 const getAmenityName = (amenities, amenityId) => {
   const amenity = amenities.find(a => a.id === amenityId)
@@ -175,7 +172,7 @@ const matchesBookingFilters = (booking, filters) => {
   }
 
   if (filters.memberSearch) {
-    const memberName = getMemberName(filters.members, booking.memberId).toLowerCase()
+    const memberName = bookingMemberName(filters.members, booking.memberId, filters.deletedLabel).toLowerCase()
     if (!memberName.includes(filters.memberSearch)) {
       return false
     }
@@ -678,6 +675,7 @@ const AdminBookings = () => {
     statusFilter,
     categoryFilter,
     memberSearch: normalizedMemberSearch,
+    deletedLabel: t('common.deletedAccount'),
     showPastBookings,
     todayStart,
     members,
@@ -834,7 +832,7 @@ const AdminBookings = () => {
             <tbody>
               {paginatedBookings.map(booking => (
                 <tr key={booking.id}>
-                  <td>{getMemberName(members, booking.memberId)}</td>
+                  <td>{bookingMemberName(members, booking.memberId, t('common.deletedAccount'))}</td>
                   <td>
                     {getAmenityName(amenities, booking.amenityId)}
                     {isDeskPlan(booking.planType) && (
@@ -887,7 +885,7 @@ const AdminBookings = () => {
                 </div>
                 <div className="booking-card-mobile-field">
                   <div className="booking-card-mobile-label">{t('adminBookings.member')}</div>
-                  <div className="booking-card-mobile-value">{getMemberName(members, booking.memberId)}</div>
+                  <div className="booking-card-mobile-value">{bookingMemberName(members, booking.memberId, t('common.deletedAccount'))}</div>
                 </div>
                 <div className="booking-card-mobile-field">
                   <div className="booking-card-mobile-label">{t('adminBookings.startTime')}</div>
