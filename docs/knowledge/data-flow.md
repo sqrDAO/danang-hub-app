@@ -284,7 +284,9 @@ pending ──admin reviewEvent(approve)──▶ approved      attendees[] ⇄ 
   `getEventSpaceError()` blocks the form for a Hub closure, an unavailable venue or the
   venue's closed day. `getEventSpaceHoursWarning()` only warns outside the usual hours
   (weekdays from 18:00, weekends from 9:00, all days end 22:00, `EVENT_SPACE_AVAILABILITY`,
-  narrowed by the venue's own hours); admins see those pending events flagged.
+  narrowed by the venue's own hours), or says the venue has no usual hours that day when
+  its hours leave no window; admins see those pending events flagged. The form runs both
+  checks when it opens, so an edited event shows what its stored time already breaks.
 
 ---
 

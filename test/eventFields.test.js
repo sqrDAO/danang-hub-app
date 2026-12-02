@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { getWhenText, EVENT_VIEWS, getVisibleFields, isWebLink, hasEventPage, getUnfamiliarLinkHost, getEventVenueId, getVenuePayload, getEventFormPayload, getImportedFormValues, readEventTime, getEndTimeValue, isOutsideHallHours } from '../src/components/event/eventFields.js'
+import { getWhenText, EVENT_VIEWS, getVisibleFields, isWebLink, hasEventPage, getUnfamiliarLinkHost, getEventVenueId, getVenuePayload, getEventFormPayload, getImportedFormValues, readEventTime, getEndTimeValue, isOutsideHallHours, getEventTimeIssues, formatHour, getFormDuration } from '../src/components/event/eventFields.js'
 
 test('admin view shows every field, restricted ones included', () => {
   const fields = getVisibleFields('admin')
@@ -209,4 +209,39 @@ test('isOutsideHallHours flags only Hub-venue events outside usual hours', () =>
   assert.equal(isOutsideHallHours(at('21:00', { requestedAmenityId: 'hall' }), [hall]), true)
   assert.equal(isOutsideHallHours(at('10:00', { requestedAmenityId: 'hall' }), [hall]), true)
   assert.equal(isOutsideHallHours(at('10:00'), [hall]), false)
+})
+
+// 2026-11-04 is a Wednesday (Hub time).
+const issuesKeys = (start, duration, linked = true, amenity) => {
+  const { error, warning } = getEventTimeIssues({ start, duration }, linked, amenity)
+  return { error: error?.key.split('.').pop() ?? null, warning: warning?.key.split('.').pop() ?? null }
+}
+
+test('getEventTimeIssues: an hours warning alone is not an error', () => {
+  assert.deepEqual(issuesKeys('2026-11-04T10:00', 60), { error: null, warning: 'hoursWarning' })
+})
+
+test('getEventTimeIssues: an error hides the hours warning', () => {
+  assert.deepEqual(issuesKeys('2026-11-04T20:00', -1140), { error: 'endBeforeStartError', warning: null })
+  assert.deepEqual(issuesKeys('2026-11-04T10:00', 10), { error: 'minDurationError', warning: null })
+  assert.deepEqual(issuesKeys('2026-11-04T10:00', 60, true, { availableDays: [0, 6] }), { error: 'venueDayError', warning: null })
+})
+
+test('getEventTimeIssues: without a Hub space only the length is checked', () => {
+  assert.deepEqual(issuesKeys('2026-11-04T10:00', 60, false), { error: null, warning: null })
+  assert.deepEqual(issuesKeys('2026-11-04T10:00', 0, false), { error: 'endBeforeStartError', warning: null })
+})
+
+test('formatHour keeps the minutes of a fractional hour', () => {
+  assert.equal(formatHour(18, 'en-US'), '6:00 PM')
+  assert.equal(formatHour(18.5, 'en-US'), '6:30 PM')
+  assert.equal(formatHour(18.5, 'vi-VN'), '18:30')
+})
+
+test('getFormDuration defaults to an hour and caps at one day', () => {
+  assert.equal(getFormDuration({}), 60)
+  assert.equal(getFormDuration({ duration: 90 }), 90)
+  assert.equal(getFormDuration({ duration: 1500 }), 1440)
+  // Moving the start of a capped event keeps end == start, so it stays flagged.
+  assert.equal(getEndTimeValue('19:00', getFormDuration({ duration: 1500 })), '19:00')
 })

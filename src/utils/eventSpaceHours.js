@@ -67,6 +67,8 @@ export const getEventSpaceHoursWarning = (dateValue, durationMinutes = 60, ameni
   if (!date) return null
   const dayOfWeek = getHubDayOfWeek(date)
   const window = getVenueWindow(amenity, dayOfWeek === 0 || dayOfWeek === 6)
+  // e.g. a venue closing at 17:00 on a weekday, when events start from 18:00.
+  if (window.end <= window.start) return { key: 'memberEvents.modal.noHoursWarning' }
   const startHour = getHubHourOfDay(date)
   if (startHour >= window.start && startHour + durationMinutes / 60 <= window.end) return null
   return { key: 'memberEvents.modal.hoursWarning', params: { start: window.start, end: window.end } }

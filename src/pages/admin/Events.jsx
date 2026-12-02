@@ -10,7 +10,7 @@ import EventDetailModal from '../../components/event/EventDetailModal'
 import EventRegistrantsModal from '../../components/event/EventRegistrantsModal'
 import EventCard from '../../components/event/EventCard'
 import EventFormModal from '../../components/event/EventFormModal'
-import { getEventVenueId, getEventFormPayload, readEventTime, getUnfamiliarLinkHost, isOutsideHallHours } from '../../components/event/eventFields'
+import { getEventVenueId, getEventFormPayload, readEventTime, getUnfamiliarLinkHost, isOutsideHallHours, getFormDuration } from '../../components/event/eventFields'
 import { useEventHallCheck } from '../../components/event/useEventHallCheck'
 import {
   getEvents,
@@ -103,6 +103,10 @@ const getApproveMessage = (event, t) => {
   return host ? `${t('adminEvents.unfamiliarLinkNote', { host })}\n\n${confirm}` : confirm
 }
 
+// One array while venues load: a new `[]` each render would make the event
+// form re-check its times on every render.
+const NO_AMENITIES = []
+
 const useAdminEventsData = () => {
   const { data: allEvents = [], isLoading } = useQuery({
     queryKey: ['events', 'admin-list'],
@@ -119,7 +123,7 @@ const useAdminEventsData = () => {
     queryFn: getMembers
   })
 
-  const { data: amenities = [] } = useQuery({
+  const { data: amenities = NO_AMENITIES } = useQuery({
     queryKey: ['amenities'],
     queryFn: getAmenities
   })
@@ -444,7 +448,7 @@ const AdminEvents = () => {
   const handleEdit = (event) => {
     setIsCreateMode(false)
     setSelectedEvent(event)
-    resetEventHallCheck(Boolean(getEventVenueId(event)), event.duration || 60)
+    resetEventHallCheck(Boolean(getEventVenueId(event)), getFormDuration(event))
     setIsModalOpen(true)
   }
 
