@@ -10,6 +10,7 @@ import { getMembers, getMemberStats, updateMember, deleteMember } from '../../se
 import { getPartners } from '../../services/partners'
 import PartnersPanel from './PartnersPanel'
 import { isPendingFor } from '../../utils/mutationTarget'
+import { showToast } from '../../utils/toast'
 import './Members.css'
 import { formatDateDDMMYYYY } from '../../utils/timezone'
 import '../member/Profile.css'
@@ -308,6 +309,10 @@ const AdminMembers = () => {
     mutationFn: deleteMember,
     onSuccess: () => {
       invalidate('members')
+    },
+    onError: (error) => {
+      console.error('Failed to delete member:', error)
+      showToast(t('adminMembers.deleteFailed'), 'error')
     }
   })
 
@@ -338,10 +343,10 @@ const AdminMembers = () => {
     setIsModalOpen(true)
   }
 
-  const handleDelete = async (uid) => {
+  const handleDelete = (uid) => {
     if (isPendingFor(deleteMutation, uid)) return
     if (window.confirm(t('adminMembers.confirmDelete'))) {
-      await deleteMutation.mutateAsync(uid)
+      deleteMutation.mutate(uid)
     }
   }
 

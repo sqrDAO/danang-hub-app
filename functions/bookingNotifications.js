@@ -46,6 +46,8 @@ const SILENT_CANCEL_REASONS = [
   "partner-desk-moved",
   "renewal-expired",
   "renewal-day-unavailable",
+  // The member's account was deleted (functions/accountDeletion.js).
+  "account-deleted",
 ];
 
 /**

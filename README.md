@@ -46,7 +46,7 @@ Live app: **https://app.danangblockchainhub.com**
 
 ### Admin Dashboard
 - **Overview Stats** — members, active bookings, upcoming events, available amenities
-- **Member Management** — search by name, company or partner; edit profiles, membership types and partner organization; add/remove partner organizations
+- **Member Management** — search by name, company or partner; edit profiles, membership types and partner organization; add/remove partner organizations; delete a member's account on request (see [Account deletion](#account-deletion))
 - **Amenity Management** — create/edit amenities, configure availability hours, days, slot duration, and photo gallery
 - **Booking Management** — filter by status, bulk-approve pending bookings, assign fixed desks
 - **Event Management** — approve/reject events with reason, manage attendees and waitlists
@@ -309,6 +309,7 @@ Picking a partner's desk reserves it for that partner: it is hidden from other m
 | `reviewEvent` | Callable | Admin-only revision-aware approval/rejection; changes status only |
 | `importEventFromUrl` | Callable | Reads a public event page (Luma, Meetup / `meetu.ps`, Eventbrite `.com` / `.co.uk`; exact hosts only) and returns a draft that pre-fills the create form; reserves one of 10 hourly import attempts in a server-only counter |
 | `removePartner` | Callable | Admin-only partner removal: detaches its members, releases its desk and deletes it, then cancels the members' upcoming Partner Desk days (`partner-removed`) |
+| `deleteMemberAccount` | Callable | Admin-only account deletion (#356): anonymizes the member's bookings, cancels upcoming ones silently (`account-deleted`), removes them from event lists, deletes their tokens, notifications, push tokens, Storage files, profile and Auth user, and writes an `accountDeletions` audit entry. See [Account deletion](#account-deletion) |
 | `generateWalletNonce` | Callable | Generates a 32-byte hex nonce for wallet sign-in (5-min expiry) |
 | `verifyWalletSignature` | Callable | Verifies EVM or Solana signature → returns Firebase custom token |
 | `autoCheckoutExpiredBookings` | Scheduled (hourly) | Auto-completes bookings past their end time or booking date, then syncs Partner Desk days (books attached members on their partner's desk 28 days ahead, cancels days of detached members); cancels unapproved renewal days instead of completing them, and sends Fixed Desk ending reminders 3 days ahead |
@@ -433,6 +434,17 @@ functions/
 | `oauthRateLimits` | Server-only rate-limit counters: global hourly DCR cap for hosted callbacks, global and per-IP hourly caps for loopback DCR, global, per-IP and per-browser hourly caps for `/oauth/authorize`, unused-client buckets |
 | `nonces` | Short-lived nonces for wallet auth (keyed by address, deleted after use) |
 | `projects` | Hosting project info linked to events |
+| `accountDeletions` | Server-only audit of admin account deletions: `deletedBy`, `deletedAt`, per-collection `counts` and `uidHash` (SHA-256 of the deleted uid); never the uid or profile data |
+
+### Account deletion
+
+Admin Members → Delete runs `deleteMemberAccount` (`functions/accountDeletion.js`), which keeps the app in line with the [sqrdao.com privacy policy](https://www.sqrdao.com/privacy-policy#da-nang-blockchain-hub).
+
+- **Deleted:** `members/{uid}`, the Auth user (last), Storage files under `members/{uid}/`, `oauthGrants`/`oauthTokens`/`oauthCodes`, `mcpTokens`, `mcpTokenOwners`, `mcpMemberQuotas`, `importRateLimits`, `notifications`, `push_notifications` markers, `push_tokens/{uid}` with its devices, and a wallet account's nonce.
+- **Anonymized:** every booking gets `memberId: "deleted-member"` and `anonymizedAt`; amenity, times and status stay as usage history. Pending or approved bookings that haven't started are cancelled with the silent reason `account-deleted` in the same write.
+- **Removed from:** `attendees` and `waitlist` of every event, so a freed spot promotes the waitlist as usual.
+- **Kept:** events the member organized, with their `organizerId` and `organizerDisplayName`, as the policy allows. Event banners they uploaded stay with those events.
+- Admins cannot delete their own account this way. A deleted wallet member who signs in again gets a fresh, empty profile.
 
 ---
 

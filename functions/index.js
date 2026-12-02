@@ -2984,6 +2984,19 @@ exports.autoPromoteWaitlist = onDocumentUpdated(
       }
     });
 
+// Admin-only account deletion (#356); what goes and what stays is in
+// functions/accountDeletion.js and the README.
+exports.deleteMemberAccount = onCall(
+    {timeoutSeconds: 120},
+    (request) => {
+      const {createAccountDeletion} = require("./accountDeletion");
+      const {getStorage} = require("firebase-admin/storage");
+      return createAccountDeletion({db, auth: getAuth(),
+        bucket: getStorage().bucket(), FieldValue})
+          .deleteMemberAccount(request.auth && request.auth.uid,
+              (request.data || {}).uid);
+    });
+
 // Lazy SDK loading keeps unrelated functions free of MCP cold-start cost.
 const mcpTokenService = () => require("./mcpTokens")
     .createTokenService(db, getAuth());
