@@ -9,6 +9,7 @@ import { toSafeRedirectPath } from '../../utils/safeRedirect'
 import useAnchoredPopover from '../../hooks/useAnchoredPopover'
 import { hidePopover, showPopover } from '../../utils/popover'
 import { signInWithWallet } from '../../utils/walletSignIn'
+import { PRIVACY_URL, TERMS_URL } from '../../utils/legalLinks'
 import './Login.css'
 
 // Icon components
@@ -427,6 +428,11 @@ const AuthFooter = ({ isSignUp, onToggleMode }) => {
         <button className="auth-link" onClick={onToggleMode}>
           {isSignUp ? t('auth.signIn') : t('auth.signUp')}
         </button>
+      </p>
+      <p className="auth-legal">
+        <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">{t('auth.privacy')}</a>
+        {' · '}
+        <a href={TERMS_URL} target="_blank" rel="noopener noreferrer">{t('auth.terms')}</a>
       </p>
     </div>
   )

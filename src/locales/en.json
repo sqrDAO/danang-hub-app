@@ -167,7 +167,10 @@
     "calendar": "Calendar",
     "copyright": "© {{year}} sqrDAO. All rights reserved.",
     "version": "Version {{version}}",
-    "builtAt": "Built {{date}}"
+    "builtAt": "Built {{date}}",
+    "legal": "Legal",
+    "privacy": "Privacy Policy",
+    "terms": "Terms and Conditions"
   },
   "auth": {
     "welcomeBack": "Welcome Back",
@@ -226,7 +229,9 @@
       "resetInvalidEmail": "Invalid email address.",
       "resetTooManyRequests": "Too many requests. Please try again later.",
       "resetGeneric": "Failed to send reset email. Please try again."
-    }
+    },
+    "privacy": "Privacy Policy",
+    "terms": "Terms and Conditions"
   },
   "authPrompt": {
     "title": "Sign In Required",

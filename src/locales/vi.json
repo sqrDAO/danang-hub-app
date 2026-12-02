@@ -167,7 +167,10 @@
     "calendar": "Lịch",
     "copyright": "© {{year}} sqrDAO. Bảo lưu mọi quyền.",
     "version": "Phiên bản {{version}}",
-    "builtAt": "Bản dựng lúc {{date}}"
+    "builtAt": "Bản dựng lúc {{date}}",
+    "legal": "Pháp lý",
+    "privacy": "Chính sách quyền riêng tư",
+    "terms": "Điều khoản và điều kiện"
   },
   "auth": {
     "welcomeBack": "Chào mừng trở lại",
@@ -226,7 +229,9 @@
       "resetInvalidEmail": "Địa chỉ email không hợp lệ.",
       "resetTooManyRequests": "Quá nhiều yêu cầu. Vui lòng thử lại sau.",
       "resetGeneric": "Không thể gửi email đặt lại. Vui lòng thử lại."
-    }
+    },
+    "privacy": "Chính sách quyền riêng tư",
+    "terms": "Điều khoản và điều kiện"
   },
   "authPrompt": {
     "title": "Yêu cầu đăng nhập",
