@@ -4,6 +4,149 @@ What we ship in the Da Nang Blockchain Hub member portal. Versions follow
 [semver](https://semver.org) (see README, Versions & Releases). Each
 `## v<version>` section becomes that version's GitHub release notes.
 
+## v1.2.0 (2026-12-02)
+
+This release brings the Hub to your AI assistant. Members can now connect
+Claude, ChatGPT or Codex to their Hub account and book a room or a desk by
+asking. Organizers can fill in an event from a Luma, Meetup or Eventbrite
+link and set its time in one row, Register now takes people to the event's
+own page, and the booking calendar opens on a day you can actually book.
+We also tightened who counts as "verified", locked down what the app is
+allowed to load, and fixed menus and wallet sign-in on older iPhones.
+
+### Book through your AI assistant
+
+- **Sign in with your Hub account.** Add the Hub as a connector in Claude
+  (web, Desktop, mobile or Claude Code), ChatGPT or Codex at
+  `app.danangblockchainhub.com/mcp`, sign in, and approve it on the Hub's
+  consent page. No token to copy. Profile lists your connected apps, with
+  Disconnect next to each. (#270, #271, #274, #283, #285)
+- **What your assistant can do.** Check availability, book a room or desk,
+  look up your bookings and desk hours left, cancel your own pending
+  bookings, and list upcoming Hub events with where to register. Bookings
+  it makes are pending until an admin approves, as in the portal, and admins
+  see an "AI agent" badge on them. (#249, #259, #300, #303)
+- **Personal tokens for other apps.** Apps that can't sign in can use a
+  personal token from Profile, with a setup guide for Claude Desktop,
+  OpenClaw, Hermes and ChatGPT. Profile now shows how long to wait before
+  you can make a new one. (#249, #253, #254, #265, #266)
+- **Limits that keep rooms free.** Through an assistant, a member can hold
+  at most 5 pending room bookings and make at most 20 bookings a day, across
+  all their apps, so a runaway agent can't tie up the Hub. Event spaces
+  can't be cancelled from an assistant; do that from Events. (#303, #304)
+
+### Importing events
+
+- **Fill in an event from a link.** On Create Event, paste a public Luma,
+  Meetup or Eventbrite link and tap Import. Title, description, date and
+  time, link and cover photo fill in for you to check before you submit.
+  Each account can import 10 times an hour. (#208, #247)
+- **Imports that hold up.** All-day Luma events now import instead of
+  failing, a Luma link that redirects somewhere unsupported says the import
+  failed instead of "not a Luma link", and Luma covers keep downloading.
+  (#236, #238, #239)
+
+### Creating and running events
+
+- **Date, start and end in one row.** The event form no longer asks for a
+  length in minutes. Pick the date, a start and an end time; moving the
+  start moves the end with it. (#330, #333)
+- **Event Hall hours are a heads-up, not a wall.** An event outside the
+  usual hall hours (weekdays 6 to 10 PM, weekends 9 AM to 10 PM) now shows a
+  warning and can still be submitted; admins see it flagged on the pending
+  card. Hub closures and the venue's closed days still block. Opening an
+  existing event checks its times right away. (#331, #334, #335, #345)
+- **The Event Hall notice matches the guidelines.** No venue or parking fee,
+  list it on Luma with gm@sqrdao.com, 30 minutes to set up and the room
+  reset within 3 hours. (#277, #278)
+- **Register goes to the event's page.** For events with their own sign-up
+  page, Register opens that page, even when signed out or when the Hub's
+  spots are full. Unregister and Leave Waitlist are now small links.
+  Admins get a caution before approving an event whose link goes to an
+  unfamiliar site, including links forwarded through Facebook or YouTube.
+  (#203, #204, #209, #210, #230, #246)
+- **See who registered.** On admin Events, tap the attendee count to open
+  the registrant list and waitlist, with search and Copy emails. (#201,
+  #202)
+- **Meet the host.** Members can now open an event host's profile from the
+  event; before, the click did nothing. (#328, #342)
+- **Nearest events first, in Hub time.** Upcoming events list the next one
+  first, and event and admin times show in Da Nang time, in 24-hour format
+  in Vietnamese. (#231, #241, #291, #292)
+
+### Booking calendar and closures
+
+- **Opens on a day you can book.** With no date picked, the calendar opens
+  on the next day with a slot left, so a late-Friday visit lands on next
+  week. Past slots get a grey hatch. Changing week no longer makes the
+  calendar jump. (#315, #317, #318)
+- **2027 holidays are in.** The Hub closed on 24 Nov 2026 for Vietnamese
+  Culture Day, and the 2027 public holidays and 2028 dates fixed by law are
+  declared. The closure notice lists only the next 45 days. (#276, #281)
+
+### Your profile
+
+- **Phone with a country code.** Pick the country code, then the number,
+  so tap-to-call works from abroad. Old numbers stay as they are until you
+  edit them. There's also an optional gender field, seen only by you and
+  admins, for aggregate gender-equality reporting. (#297, #298)
+- **"Verified" means verified.** Admins see Verified or Unverified next to
+  member emails, and only an address the member has confirmed counts. Older
+  records without that proof now show as unverified until the member signs
+  in again. Members who haven't confirmed their email see a reminder.
+  (#233, #243, #255, #256, #339, #343)
+
+### Security
+
+- **The app only loads what it needs.** A Content Security Policy now limits
+  which sites the app can load scripts, images and data from. (#196, #218,
+  #248)
+- **Assistant sign-in can't be hijacked or flooded.** A sign-in link only
+  works in the browser that started it, and sign-ins and app sign-ups are
+  rate-limited in a way that can't be dodged by faking an address. (#274,
+  #327, #340)
+- **Less personal data in logs, and dependency updates.** (#206, #214, #216)
+
+### Fixes
+
+- **Older iPhones work again.** On iOS Safari 16, wallet sign-in failed and
+  the header menu and notification bell didn't open. They now work. (#326,
+  #341)
+- **Menus, dialogs and photos behave.** Menus and the bell close with Esc,
+  pop-up windows keep keyboard focus inside them, the photo viewer is a
+  proper full-screen viewer with its arrows back at the sides on phones,
+  and the bell panel stays on screen on mid-sized phones. (#195, #219, #288,
+  #289, #308, #309, #310, #313, #314, #325)
+- **Readable toasts.** Pop-up messages are readable in both themes. (#311,
+  #316)
+- **Notifications on your phone.** Turning notifications on or off, and
+  signing out, now keeps each phone's state right, and the permission prompt
+  no longer times out while you decide. (#182, #220, #229, #240)
+- **Typing Vietnamese on sign-in.** Pressing Enter to confirm a word no
+  longer submits the form early. (#197, #223)
+- **Pages keep their own styles.** Visiting Events no longer turned booking
+  badges green, and the admin Assign booking error shows in its red box.
+  (#232, #244, #336, #337)
+- **Admin member list.** It no longer breaks on some sign-up dates and sorts
+  the same in every timezone. (#235, #242, #338, #347)
+- **Hub emails send more reliably.** (#183, #222)
+- **WhatsApp us.** A WhatsApp button now sits above the Telegram one.
+  (#280, #282)
+
+### Under the hood
+
+Faster pull-request checks, leaner tests, clearer logs for refused assistant
+connections, and docs for deploying new functions. (#212, #217, #245, #260,
+#262, #268, #294)
+
+Built by the sqrDAO team for the builders who call the Hub home. Found a
+bug or have an idea? Tell us at the front desk or on Telegram. We read every
+one.
+
+LFBUIDL.
+
+Th0dium
+
 ## v1.1.0 (2026-11-13)
 
 This release is about the moment a member arrives, and the trust behind it.

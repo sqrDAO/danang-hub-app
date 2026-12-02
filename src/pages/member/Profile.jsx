@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useSyncExternalStore } from 'react'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 import { profileErrorMessage } from '../../utils/pushErrors'
 import { settleProfilePushSync } from '../../utils/profilePushSync'
 import { Link, useLocation } from 'react-router-dom'
@@ -676,7 +676,9 @@ const ProfileCompleteBanner = ({ userProfile }) => {
   const fields = new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(missing)
   return (
     <div className="profile-complete-banner glass" role="alert">
-      <p className="profile-complete-banner-text" dangerouslySetInnerHTML={{ __html: t('profile.completeBanner', { fields }) }} />
+      <p className="profile-complete-banner-text">
+        <Trans i18nKey="profile.completeBanner" values={{ fields }} components={{ strong: <strong /> }} />
+      </p>
     </div>
   )
 }

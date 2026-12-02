@@ -44,3 +44,21 @@ test('rejects calendar overflow while accepting leap days and offsets crossing m
   const members = dates.map(createdAt => ({ createdAt }))
   assert.deepEqual(members.sort(compareMembersCreatedAt).map(m => m.createdAt), [dates[3], dates[2], dates[0], dates[1]])
 })
+
+test('offset-free date-times read as UTC whatever the viewer timezone', () => {
+  const savedTz = process.env.TZ
+  try {
+    for (const tz of ['UTC', 'Asia/Ho_Chi_Minh']) {
+      process.env.TZ = tz
+      const timestamp = Timestamp.fromDate(new Date('2026-11-20T12:00:00Z'))
+      assert.equal(compareMembersCreatedAt({ createdAt: '2026-11-20T12:00:00' }, { createdAt: timestamp }), 0, tz)
+      assert.equal(compareMembersCreatedAt({ createdAt: '2026-11-20T19:00:00+07:00' }, { createdAt: timestamp }), 0, tz)
+      assert.equal(compareMembersCreatedAt({ createdAt: '2026-11-20' }, { createdAt: Timestamp.fromDate(new Date('2026-11-20T00:00:00Z')) }), 0, tz)
+      const members = ['2026-11-20T12:00:00.000000001', '2026-11-20T12:00:00.000000002', '2026-11-20T12:00'].map(createdAt => ({ createdAt }))
+      assert.deepEqual(members.sort(compareMembersCreatedAt).map(m => m.createdAt), ['2026-11-20T12:00:00.000000002', '2026-11-20T12:00:00.000000001', '2026-11-20T12:00'], tz)
+    }
+  } finally {
+    if (savedTz === undefined) delete process.env.TZ
+    else process.env.TZ = savedTz
+  }
+})

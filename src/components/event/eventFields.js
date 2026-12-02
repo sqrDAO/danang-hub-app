@@ -1,6 +1,6 @@
 import { formatEventDate, formatEventTime, toDatetimeLocalHub } from '../../utils/timezone.js'
 import { isEventSpaceAmenity } from '../../utils/bookingDeepLink.js'
-import { getEventSpaceHoursWarning } from '../../utils/eventSpaceHours.js'
+import { getEventSpaceError, getEventSpaceHoursWarning } from '../../utils/eventSpaceHours.js'
 
 // Which event fields each viewer sees. A card and its detail modal show every
 // field except `hide`, so a card never shows what its modal hides. The page's
@@ -158,6 +158,11 @@ export const getEndTimeValue = (startTime, duration) => {
   return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`
 }
 
+// An edited event's length for the form, capped at one day. An older event of a
+// day or more would wrap to an end that looks valid; capped, its end equals its
+// start, so the form flags it, and moving the start keeps it flagged.
+export const getFormDuration = (event) => Math.min(event?.duration || 60, MINUTES_PER_DAY)
+
 // The form's time row (date, startTime, endTime) as the hub-time start string
 // parseHubDateTime takes, and the length in minutes (null until both times are set).
 export const readEventTime = (formData) => {
@@ -170,6 +175,32 @@ export const readEventTime = (formData) => {
     duration: start !== null && end !== null ? end - start : null
   }
 }
+
+// editOwnEvent (functions/eventLifecycle.js) rejects anything shorter, so a
+// shorter event could be created but never edited by its organizer.
+const MIN_EVENT_MINUTES = 15
+
+const getTimeError = ({ start, duration }, linked, amenity) => {
+  if (duration !== null && duration <= 0) return { key: 'memberEvents.modal.endBeforeStartError' }
+  if (duration !== null && duration < MIN_EVENT_MINUTES) {
+    return { key: 'memberEvents.modal.minDurationError', params: { minutes: MIN_EVENT_MINUTES } }
+  }
+  return linked ? getEventSpaceError(start, duration ?? 60, amenity) : null
+}
+
+// The time row's `{ error, warning }` (each `{ key, params }` or null). Only the
+// error blocks submit; a closed day or a bad end makes the hours moot, so the
+// warning shows only without an error.
+export const getEventTimeIssues = (time, linked, amenity) => {
+  const error = getTimeError(time, linked, amenity)
+  const warning = linked && !error ? getEventSpaceHoursWarning(time.start, time.duration ?? 60, amenity) : null
+  return { error, warning }
+}
+
+// An hour of the day in the app language's time format: 18 -> "6:00 PM" / "18:00",
+// 18.5 -> "6:30 PM".
+export const formatHour = (hour, locale) =>
+  new Date(Date.UTC(2000, 0, 1, 0, Math.round(hour * 60))).toLocaleTimeString(locale, { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' })
 
 // Every field the shared form edits, read the same way for both roles. Cleared
 // optional fields are '' so an edit actually clears them.

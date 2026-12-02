@@ -40,6 +40,8 @@ export default defineConfig(({ mode }) => {
             ],
             'i18n-vendor': ['i18next', 'react-i18next'],
             'query-vendor': ['@tanstack/react-query'],
+            // Lazy, Android-only (walletAuth.js); named so the SW can skip it.
+            'solana-mwa': ['@solana-mobile/wallet-standard-mobile'],
           },
         },
       },
@@ -53,7 +55,8 @@ export default defineConfig(({ mode }) => {
         injectManifest: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
           // Home wallpaper is lazy; do not make every installed PWA download Three.js.
-          globIgnores: ['**/*.map', '**/iFonts-License.txt', '**/HeroCanvas3D*.js']
+          // Same for the Android-only Mobile Wallet Adapter.
+          globIgnores: ['**/*.map', '**/iFonts-License.txt', '**/HeroCanvas3D*.js', '**/solana-mwa*.js']
         }
       })
     ],

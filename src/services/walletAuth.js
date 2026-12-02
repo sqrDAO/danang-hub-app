@@ -47,12 +47,41 @@ export async function signInWithEVMWallet(provider, address) {
   return credential.user
 }
 
+let mwaRegistration = null
+
+/**
+ * Android only: registers the Solana Mobile Wallet Adapter as a Wallet Standard
+ * wallet, so Seed Vault, Phantom and other installed mobile wallets join the
+ * Solana picker (#324). registerMwa itself skips in-app WebViews; the Android
+ * check just keeps desktop and iOS from downloading the chunk. Login calls it
+ * on mount, so a tap on Solana is not left waiting on the download. If the
+ * chunk fails to load, discovery goes on without MWA and the next call retries.
+ */
+export function registerMobileWalletAdapter() {
+  if (!/android/i.test(navigator.userAgent)) return Promise.resolve()
+  mwaRegistration ??= import('@solana-mobile/wallet-standard-mobile')
+    .then(({ registerMwa }) => registerMwa({
+      appIdentity: {
+        name: 'Da Nang Blockchain Hub',
+        uri: window.location.origin,
+        icon: 'assets/favicon/android-chrome-192x192.png',
+      },
+      chains: ['solana:mainnet'],
+    }))
+    .catch((error) => {
+      mwaRegistration = null
+      console.warn('Mobile Wallet Adapter unavailable', error)
+    })
+  return mwaRegistration
+}
+
 /**
  * Discovers all installed Solana wallets using the Wallet Standard,
  * with a fallback to the legacy window.solana provider.
  * Returns an array of { name, icon, _wallet?, _legacy?, _provider? } objects.
  */
-export function discoverSolanaWallets() {
+export async function discoverSolanaWallets() {
+  await registerMobileWalletAdapter()
   return new Promise((resolve) => {
     const wallets = []
 

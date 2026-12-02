@@ -11,7 +11,7 @@ Live app: **https://app.danangblockchainhub.com**
 ### Authentication & User Management
 - **Firebase Authentication** — Google OAuth and Email/Password sign-in
 - **EVM Wallet Login** — auto-discovers all EIP-6963 compatible wallets (MetaMask, Rabby, Coinbase Wallet, etc.)
-- **Solana Wallet Login** — any Wallet Standard compatible wallet (Phantom, Solflare, Backpack, etc.)
+- **Solana Wallet Login** — any Wallet Standard compatible wallet (Phantom, Solflare, Backpack, etc.); on Android, also mobile wallet apps such as Seed Vault through the Solana Mobile Wallet Adapter
 - **Wallet Auth Flow** — sign a server-generated nonce → verify signature via Cloud Function → Firebase custom token
 - **Role-Based Access** — admin and member roles with protected routes
 - **User Profiles** — avatar upload, bio, LinkedIn, website, connected wallet address

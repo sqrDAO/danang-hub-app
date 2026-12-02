@@ -1,7 +1,7 @@
 {
   "name": "danang-hub-app",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -14,6 +14,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@solana-mobile/wallet-standard-mobile": "0.7.1",
     "@tanstack/react-query": "^5.12.2",
     "date-fns": "^2.30.0",
     "firebase": "^12.15.0",

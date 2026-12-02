@@ -10,7 +10,7 @@ import Avatar from '../../components/Avatar'
 import EventDetailModal from '../../components/event/EventDetailModal'
 import EventCard from '../../components/event/EventCard'
 import EventFormModal from '../../components/event/EventFormModal'
-import { getEventVenueId, getEventFormPayload, readEventTime, hasEventPage } from '../../components/event/eventFields'
+import { getEventVenueId, getEventFormPayload, readEventTime, hasEventPage, getFormDuration } from '../../components/event/eventFields'
 import { useEventHallCheck } from '../../components/event/useEventHallCheck'
 import {
   getEvent,
@@ -173,6 +173,10 @@ const runRedirectAction = (action, event, ctx) => {
   clearActionParams(searchParams, setSearchParams)
 }
 
+// One array while venues load: a new `[]` each render would make the event
+// form re-check its times on every render.
+const NO_AMENITIES = []
+
 const useEventsQueries = (currentUser) => {
   // Live events only. Own pending/rejected requests use the separate myEvents
   // query below and never become registerable cards.
@@ -198,7 +202,7 @@ const useEventsQueries = (currentUser) => {
     enabled: !!currentUser?.uid
   })
 
-  const { data: amenities = [], isLoading: isLoadingAmenities } = useQuery({
+  const { data: amenities = NO_AMENITIES, isLoading: isLoadingAmenities } = useQuery({
     queryKey: ['amenities'],
     queryFn: getAmenities
   })
@@ -888,7 +892,7 @@ const useMemberEventModal = ({ t, currentUser, userProfile, amenities }) => {
     if (!isFutureEvent(event)) return
     const venueId = getEventVenueId(event)
     setEditingEvent(event)
-    resetEventHallCheck(Boolean(venueId), event.duration || 60)
+    resetEventHallCheck(Boolean(venueId), getFormDuration(event))
     setPrefillAmenityId(venueId || null)
     setIsModalOpen(true)
   }

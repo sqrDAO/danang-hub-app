@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../hooks/useAuth'
 import { useTheme } from '../../hooks/useTheme'
-import { discoverEIP6963Wallets, discoverSolanaWallets } from '../../services/walletAuth'
+import { discoverEIP6963Wallets, discoverSolanaWallets, registerMobileWalletAdapter } from '../../services/walletAuth'
 import { toSafeRedirectPath } from '../../utils/safeRedirect'
 import useAnchoredPopover from '../../hooks/useAnchoredPopover'
 import { hidePopover, showPopover } from '../../utils/popover'
@@ -123,6 +123,8 @@ const useWalletLogin = ({ loading, submitting, setSubmitting, signInWithEVMWalle
   // shown in place of the wallet buttons, so it sits where the user clicked
   const [walletError, setWalletError] = useState('')
   useEscapeClearsWalletError(walletError, setWalletError)
+  // Android: load the Mobile Wallet Adapter now, not on the Solana tap (#324)
+  useEffect(() => { registerMobileWalletAdapter() }, [])
 
   const closeWalletPickers = () => {
     hidePopover(evm.pickerRef.current)
