@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../hooks/useAuth'
 import { useTheme } from '../../hooks/useTheme'
@@ -9,6 +9,7 @@ import { toSafeRedirectPath } from '../../utils/safeRedirect'
 import useAnchoredPopover from '../../hooks/useAnchoredPopover'
 import { hidePopover, showPopover } from '../../utils/popover'
 import { signInWithWallet } from '../../utils/walletSignIn'
+import { PRIVACY_URL, TERMS_URL } from '../../utils/legalLinks'
 import './Login.css'
 
 // Icon components
@@ -429,9 +430,9 @@ const AuthFooter = ({ isSignUp, onToggleMode }) => {
         </button>
       </p>
       <p className="auth-legal">
-        <Link to="/privacy">{t('auth.privacy')}</Link>
+        <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">{t('auth.privacy')}</a>
         {' · '}
-        <Link to="/terms">{t('auth.terms')}</Link>
+        <a href={TERMS_URL} target="_blank" rel="noopener noreferrer">{t('auth.terms')}</a>
       </p>
     </div>
   )

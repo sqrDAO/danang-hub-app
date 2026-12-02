@@ -1,11 +1,11 @@
 import './Footer.css'
-import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useTheme } from '../hooks/useTheme'
 import { useAuth } from '../hooks/useAuth'
 import { APP_BUILT_AT, appVersionLabel } from '../utils/appVersion'
 import { formatEventDateTime } from '../utils/timezone'
 import { appLocale } from '../utils/appLocale'
+import { PRIVACY_URL, TERMS_URL } from '../utils/legalLinks'
 
 const MARKETING_BASE = 'https://www.danangblockchainhub.com'
 
@@ -90,8 +90,8 @@ const Footer = () => {
             <div className="footer-links-group">
               <h4 className="footer-links-heading">{t('footer.legal')}</h4>
               <ul className="footer-links-list">
-                <li><Link to="/privacy">{t('footer.privacy')}</Link></li>
-                <li><Link to="/terms">{t('footer.terms')}</Link></li>
+                <li><a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">{t('footer.privacy')}</a></li>
+                <li><a href={TERMS_URL} target="_blank" rel="noopener noreferrer">{t('footer.terms')}</a></li>
               </ul>
             </div>
           </div>

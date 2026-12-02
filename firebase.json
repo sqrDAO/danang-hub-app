@@ -31,6 +31,18 @@
       "**/.*",
       "**/node_modules/**"
     ],
+    "redirects": [
+      {
+        "source": "/privacy",
+        "destination": "https://www.sqrdao.com/privacy-policy#da-nang-blockchain-hub",
+        "type": 301
+      },
+      {
+        "source": "/terms",
+        "destination": "https://www.sqrdao.com/terms-and-conditions",
+        "type": 301
+      }
+    ],
     "rewrites": [
       {
         "source": "/mcp",
