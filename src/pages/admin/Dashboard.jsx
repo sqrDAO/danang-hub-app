@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { bookingMemberName } from '../../utils/deletedMember'
 import { Link } from 'react-router-dom'
 import Layout from '../../components/Layout'
 import { getMembers } from '../../services/members'
@@ -204,13 +205,12 @@ const AdminDashboard = () => {
             {recentBookingsPageItems.length > 0 ? (
               <ul className="booking-list">
                 {recentBookingsPageItems.map(booking => {
-                  const member = members.find(m => m.id === booking.memberId)
                   const amenity = amenities.find(a => a.id === booking.amenityId)
                   return (
                     <li key={booking.id} className="booking-item">
                       <div className="booking-info">
                         <span className="booking-amenity">{amenity?.name || booking.amenityId}</span>
-                        <span className="booking-member">{member?.displayName || member?.email || booking.memberId}</span>
+                        <span className="booking-member">{bookingMemberName(members, booking.memberId, t('common.deletedAccount'))}</span>
                       </div>
                       <div className="booking-right">
                         <span className={`status-badge ${booking.status}`}>
