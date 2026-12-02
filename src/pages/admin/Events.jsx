@@ -10,7 +10,7 @@ import EventDetailModal from '../../components/event/EventDetailModal'
 import EventRegistrantsModal from '../../components/event/EventRegistrantsModal'
 import EventCard from '../../components/event/EventCard'
 import EventFormModal from '../../components/event/EventFormModal'
-import { getEventVenueId, getEventFormPayload, readEventTime, getUnfamiliarLinkHost, isOutsideHallHours } from '../../components/event/eventFields'
+import { getEventVenueId, getEventFormPayload, readEventTime, getUnfamiliarLinkHost, isOutsideHallHours, getFormDuration } from '../../components/event/eventFields'
 import { useEventHallCheck } from '../../components/event/useEventHallCheck'
 import {
   getEvents,
@@ -448,7 +448,7 @@ const AdminEvents = () => {
   const handleEdit = (event) => {
     setIsCreateMode(false)
     setSelectedEvent(event)
-    resetEventHallCheck(Boolean(getEventVenueId(event)), event.duration || 60)
+    resetEventHallCheck(Boolean(getEventVenueId(event)), getFormDuration(event))
     setIsModalOpen(true)
   }
 

@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import Modal from '../Modal'
 import EventImportField from './EventImportField'
 import { toDatetimeLocalHub } from '../../utils/timezone'
-import { MAX_EVENT_CAPACITY, getEventVenueId, getEventSpaces, getDefaultEventSpace, getAmenityName, getEndTimeValue } from './eventFields'
+import { MAX_EVENT_CAPACITY, getEventVenueId, getEventSpaces, getDefaultEventSpace, getAmenityName, getEndTimeValue, getFormDuration } from './eventFields'
 import './EventFormModal.css'
 
 const EventGuidelinesAcknowledgement = ({ hasAcceptedGuidelines, setHasAcceptedGuidelines, t }) => (
@@ -15,13 +15,11 @@ const EventGuidelinesAcknowledgement = ({ hasAcceptedGuidelines, setHasAcceptedG
   </div>
 )
 
-// An edited event's date, start and end as the time row's input values. An older
-// event of a day or more would wrap to an end that looks valid; capped at one
-// day, its end equals its start, so the form flags it on open.
+// An edited event's date, start and end as the time row's input values.
 const getTimeDefaults = (event) => {
   if (!event?.date) return { date: '', startTime: '', endTime: '' }
   const [date, startTime] = toDatetimeLocalHub(event.date).split('T')
-  return { date, startTime, endTime: getEndTimeValue(startTime, Math.min(event.duration || 60, 24 * 60)) }
+  return { date, startTime, endTime: getEndTimeValue(startTime, getFormDuration(event)) }
 }
 
 const getEventFormDefaults = (event) => ({

@@ -10,7 +10,7 @@ import Avatar from '../../components/Avatar'
 import EventDetailModal from '../../components/event/EventDetailModal'
 import EventCard from '../../components/event/EventCard'
 import EventFormModal from '../../components/event/EventFormModal'
-import { getEventVenueId, getEventFormPayload, readEventTime, hasEventPage } from '../../components/event/eventFields'
+import { getEventVenueId, getEventFormPayload, readEventTime, hasEventPage, getFormDuration } from '../../components/event/eventFields'
 import { useEventHallCheck } from '../../components/event/useEventHallCheck'
 import {
   getEvent,
@@ -892,7 +892,7 @@ const useMemberEventModal = ({ t, currentUser, userProfile, amenities }) => {
     if (!isFutureEvent(event)) return
     const venueId = getEventVenueId(event)
     setEditingEvent(event)
-    resetEventHallCheck(Boolean(venueId), event.duration || 60)
+    resetEventHallCheck(Boolean(venueId), getFormDuration(event))
     setPrefillAmenityId(venueId || null)
     setIsModalOpen(true)
   }

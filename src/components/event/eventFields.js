@@ -158,6 +158,11 @@ export const getEndTimeValue = (startTime, duration) => {
   return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`
 }
 
+// An edited event's length for the form, capped at one day. An older event of a
+// day or more would wrap to an end that looks valid; capped, its end equals its
+// start, so the form flags it, and moving the start keeps it flagged.
+export const getFormDuration = (event) => Math.min(event?.duration || 60, MINUTES_PER_DAY)
+
 // The form's time row (date, startTime, endTime) as the hub-time start string
 // parseHubDateTime takes, and the length in minutes (null until both times are set).
 export const readEventTime = (formData) => {

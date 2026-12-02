@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { getWhenText, EVENT_VIEWS, getVisibleFields, isWebLink, hasEventPage, getUnfamiliarLinkHost, getEventVenueId, getVenuePayload, getEventFormPayload, getImportedFormValues, readEventTime, getEndTimeValue, isOutsideHallHours, getEventTimeIssues, formatHour } from '../src/components/event/eventFields.js'
+import { getWhenText, EVENT_VIEWS, getVisibleFields, isWebLink, hasEventPage, getUnfamiliarLinkHost, getEventVenueId, getVenuePayload, getEventFormPayload, getImportedFormValues, readEventTime, getEndTimeValue, isOutsideHallHours, getEventTimeIssues, formatHour, getFormDuration } from '../src/components/event/eventFields.js'
 
 test('admin view shows every field, restricted ones included', () => {
   const fields = getVisibleFields('admin')
@@ -236,4 +236,12 @@ test('formatHour keeps the minutes of a fractional hour', () => {
   assert.equal(formatHour(18, 'en-US'), '6:00 PM')
   assert.equal(formatHour(18.5, 'en-US'), '6:30 PM')
   assert.equal(formatHour(18.5, 'vi-VN'), '18:30')
+})
+
+test('getFormDuration defaults to an hour and caps at one day', () => {
+  assert.equal(getFormDuration({}), 60)
+  assert.equal(getFormDuration({ duration: 90 }), 90)
+  assert.equal(getFormDuration({ duration: 1500 }), 1440)
+  // Moving the start of a capped event keeps end == start, so it stays flagged.
+  assert.equal(getEndTimeValue('19:00', getFormDuration({ duration: 1500 })), '19:00')
 })
