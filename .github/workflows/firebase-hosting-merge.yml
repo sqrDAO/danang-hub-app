@@ -46,6 +46,16 @@ jobs:
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DANANG_HUB_APP }}
 
+      # Functions first. This is the step most likely to fail (a new function,
+      # a quota, an IAM gap), and rules published before it would then be live
+      # with neither the function nor the site they were written for: #372,
+      # where rules that closed a direct write went out, the callable replacing
+      # it did not, and the feature was refused until the job was re-run.
+      # The deploy account can make a new callable public through the custom
+      # role ciFunctionInvokerSetter (README: New callable functions).
+      - name: Deploy Cloud Functions
+        run: npx --yes firebase-tools@15.25.1 deploy --only functions --project danang-hub-app --non-interactive
+
       # Firestore rules only. The CI service account (roles/firebase.sdkAdminServiceAgent)
       # can publish rulesets, but it has no datastore.indexes.* permission and no
       # firebasestorage.* permission at all — so `--only firestore` (indexes) and
@@ -53,9 +63,6 @@ jobs:
       # Indexes and Storage rules stay manual owner deploys; see docs/backlog.
       - name: Deploy Firestore rules
         run: npx --yes firebase-tools@15.25.1 deploy --only firestore:rules --project danang-hub-app --non-interactive
-
-      - name: Deploy Cloud Functions
-        run: npx --yes firebase-tools@15.25.1 deploy --only functions --project danang-hub-app --non-interactive
 
       # Hosting last: a new client may rely on a new function response (e.g. the
       # closure-day 'slot-unavailable' reason, #136), so the backend goes live
