@@ -46,6 +46,8 @@ const seed = async (db) => {
     set(`mcpMemberQuotas/${UID}`, { count: 1 }),
     set(`importRateLimits/${UID}`, { count: 1 }),
     set('nonces/Member111', { nonce: 'n' }),
+    set('nonces/0123456789abcdef0123456789abcdef', { uid: UID, nonce: 'n' }),
+    set('nonces/fedcba9876543210fedcba9876543210', { uid: 'other', nonce: 'n' }),
     set('notifications/n1', { userId: UID, read: false }),
     set('notifications/n2', { userId: 'other', read: false }),
     set(`push_notifications/booking_${UID}_x`, { recipientId: UID }),
@@ -78,12 +80,12 @@ test('deleteMemberAccount removes the member and keeps anonymous history', emula
     const exists = async (path) => (await db.doc(path).get()).exists
     for (const path of [`members/${UID}`, 'oauthGrants/g1', 'oauthTokens/t1', 'oauthCodes/k1',
       'mcpTokens/h1', `mcpTokenOwners/${UID}`, `mcpMemberQuotas/${UID}`, `importRateLimits/${UID}`,
-      'nonces/Member111', 'notifications/n1', `push_notifications/booking_${UID}_x`,
+      'nonces/Member111', 'nonces/0123456789abcdef0123456789abcdef', 'notifications/n1', `push_notifications/booking_${UID}_x`,
       `push_tokens/${UID}`, `push_tokens/${UID}/devices/d1`, `bookings/pd_${UID}_desk_20261201`,
       'events/draft', 'notifications/admin-booking', 'notifications/admin-event']) {
       assert.equal(await exists(path), false, `${path} should be deleted`)
     }
-    for (const path of ['members/other', 'oauthGrants/g2', 'notifications/n2', 'bookings/others',
+    for (const path of ['members/other', 'oauthGrants/g2', 'nonces/fedcba9876543210fedcba9876543210', 'notifications/n2', 'bookings/others',
       'notifications/admin-other', 'events/revised']) {
       assert.equal(await exists(path), true, `${path} should stay`)
     }
@@ -211,7 +213,7 @@ test('trackedWriter ignores a doc that vanished but records other failures', asy
   assert.equal(writer.failures.length, 1)
 })
 
-test('wallet nonces are found under the address as the client sent it', () => {
+test('address-keyed wallet nonces are found under the address as the client sent it', () => {
   assert.deepEqual(nonceIds('sol_Abc'), ['Abc'])
   assert.deepEqual(nonceIds('eth_0x52908400098527886e0f7030069857d2e4169ee7'),
     ['0x52908400098527886e0f7030069857d2e4169ee7', '0x52908400098527886E0F7030069857D2E4169EE7'])

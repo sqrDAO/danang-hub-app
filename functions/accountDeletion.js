@@ -19,6 +19,7 @@ const UID_QUERIES = [
   ["oauthCodes", "uid"],
   ["oauthGrants", "uid"],
   ["mcpTokens", "uid"],
+  ["nonces", "uid"],
   ["notifications", "userId"],
   ["push_notifications", "recipientId"],
 ];
@@ -80,11 +81,12 @@ const wasPublished = (event) =>
   event.status === "approved" || event.everApproved === true;
 
 /**
- * Wallet nonces are keyed by the address as the client sent it: Solana's is
- * the uid's address, an EVM one is usually checksummed while the uid is
- * lowercased.
+ * Wallet nonces now sit under a random id and carry the uid (UID_QUERIES).
+ * Ones written before that were keyed by the address as the client sent it:
+ * Solana's is the uid's address, an EVM one is usually checksummed while the
+ * uid is lowercased.
  * @param {string} uid
- * @return {string[]} Nonce doc ids
+ * @return {string[]} Doc ids of address-keyed nonces
  */
 const nonceIds = (uid) => {
   if (uid.startsWith("sol_")) return [uid.slice(4)];

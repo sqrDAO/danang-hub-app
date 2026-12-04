@@ -54,13 +54,24 @@ clears every unmarked value against Firebase Auth.
 
 1. `discoverEIP6963Wallets()` / `discoverSolanaWallets()` enumerate installed wallets
    (EIP-6963 events; Wallet Standard with legacy `window.solana` fallback).
-2. `generateWalletNonce` callable validates the address format and writes a one-time nonce
-   to `nonces/{address}` with a **5-minute expiry**.
-3. The wallet signs `"Sign in to Da Nang Blockchain Hub\nNonce: <nonce>"`
-   (`personal_sign` for EVM, `solana:signMessage` for Solana).
-4. `verifyWalletSignature` callable **atomically consumes the nonce in a transaction**
-   (replay protection), verifies via `ethers.verifyMessage` or `nacl.sign.detached.verify`,
-   and mints a custom token with uid `eth_<lowercased addr>` / `sol_<addr>`.
+2. `generateWalletNonce` callable validates the address format and **builds the sign-in
+   message itself** (`functions/walletMessage.js`): EIP-4361 text for EVM, the same layout
+   for Solana, naming the domain and URI, the address, the chain, a nonce, issued-at and a
+   **5-minute expiration time**. The domain is the request's `Origin` only when it is one of
+   the app's own hosts (`app.danangblockchainhub.com`, `danang-hub-app.web.app`,
+   `danang-hub-app.firebaseapp.com`; localhost in the emulator only); another origin is
+   refused, and a request without one gets the canonical domain. Hosting preview channels
+   are not on the list. It stores the message in `nonces/{random nonceId}` with `create()`
+   (address, chain, uid, nonce, `expireAt` Timestamp) and returns `{nonceId, message}`.
+   A new request never replaces a live one; it only deletes that wallet's expired docs.
+3. The wallet signs the returned message unchanged
+   (`personal_sign` for EVM, `solana:signMessage` for Solana). The client never builds it.
+4. `verifyWalletSignature` callable takes `{nonceId, address, signature, chain}`, checks the
+   stored record (address, chain, expiry, message intact), verifies the signature **over the
+   stored message** via `ethers.verifyMessage` or `nacl.sign.detached.verify`, then
+   **atomically consumes the nonce in a transaction** (replay protection) and mints a custom
+   token with uid `eth_<lowercased addr>` / `sol_<addr>`. A failed attempt does not consume
+   the nonce. Expired docs go by the Firestore TTL policy on `expireAt`.
 5. Client calls `signInWithCustomToken`; `createUserProfile` persists `walletAddress`
    (with a race guard — `onAuthStateChanged` may create the doc first).
 
@@ -302,8 +313,8 @@ client's `getFunctions(app, 'us-central1')` **must stay in sync**).
 | `reviewEvent` | callable (admin) | Revision-aware approve/reject; status only |
 | `importEventFromUrl` | callable (any member) | Fetch a public Luma, Meetup or Eventbrite page (exact host allowlist, each redirect re-checked) and return a form draft from its `Event` JSON-LD; transactionally reserves one of 10 hourly attempts before fetching |
 | `removePartner` | callable (admin) | Detach the partner's members, release its desk and delete it in one transaction, then cancel their unstarted Partner Desk days (`partner-removed`); `{daysPending: true}` if that last step fails |
-| `generateWalletNonce` | callable (public) | One-time nonce in `nonces/{address}`, 5-min TTL |
-| `verifyWalletSignature` | callable (public) | Verify sig, consume nonce, mint custom token |
+| `generateWalletNonce` | callable (public) | Server-built sign-in message + one-time nonce in `nonces/{nonceId}`, 5-min TTL; app origins only |
+| `verifyWalletSignature` | callable (public) | Verify sig over the stored message, consume nonce, mint custom token |
 | `autoApproveDeskBooking` | `bookings` onCreate | Cancel a desk booking that passes the 40-hour monthly limit (`monthly-hours-limit`); otherwise auto-approve a desk slot that passes the closure/days/hours checks (`functions/slotChecks.js`) and has a free seat, in one transaction, or leave it pending and notify admins for manual review; browser push follows for opted-in admins |
 | `notifyBookingApproval` | `bookings` onUpdate | Member in-app notification on approval, and on cancellation when `cancelledReason` is set; grouped by fixed-desk plan; browser push follows for opted-in members |
 | `notifyEventPendingReview` | `events` onCreate | Admin in-app notification for new pending event; browser push for opted-in admins |

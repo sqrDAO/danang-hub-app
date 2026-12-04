@@ -10,8 +10,21 @@ export function formatAddress(addr) {
   return addr.slice(0, 6) + '...' + addr.slice(-4)
 }
 
-const buildSignInMessage = (nonce) =>
-  `Sign in to Da Nang Blockchain Hub\nNonce: ${nonce}`
+// The server writes the sign-in message (domain, address, chain, nonce,
+// expiry) and verifies the signature over its own copy: sign data.message
+// exactly as returned and never build or edit the text here.
+const requestSignIn = async (address, chain) => {
+  const { data } = await generateWalletNonce({ address, chain })
+  return data
+}
+
+const redeemSignIn = async ({ nonceId, address, signature, chain }) => {
+  const { data } = await verifyWalletSignature({ nonceId, address, signature, chain })
+  return signInWithCustomToken(auth, data.token)
+}
+
+const toHex = (bytes) =>
+  Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('')
 
 /**
  * Discovers all installed EVM wallets using EIP-6963.
@@ -34,16 +47,14 @@ export function discoverEIP6963Wallets() {
  * Signs in with an EVM wallet using the given EIP-6963 provider and address.
  */
 export async function signInWithEVMWallet(provider, address) {
-  const { data } = await generateWalletNonce({ address, chain: 'ethereum' })
-  const message = buildSignInMessage(data.nonce)
+  const { nonceId, message } = await requestSignIn(address, 'ethereum')
 
   const signature = await provider.request({
     method: 'personal_sign',
     params: [message, address],
   })
 
-  const { data: verifyData } = await verifyWalletSignature({ address, signature, chain: 'ethereum' })
-  const credential = await signInWithCustomToken(auth, verifyData.token)
+  const credential = await redeemSignIn({ nonceId, address, signature, chain: 'ethereum' })
   return credential.user
 }
 
@@ -117,43 +128,40 @@ export async function discoverSolanaWallets() {
   })
 }
 
+// Connects and returns the address plus a signMessage bound to that account.
+const connectSolanaWallet = async (walletEntry) => {
+  if (walletEntry._legacy) {
+    const provider = walletEntry._provider
+    await provider.connect()
+    return {
+      address: provider.publicKey.toString(),
+      sign: async (bytes) => (await provider.signMessage(bytes, 'utf8')).signature,
+    }
+  }
+  const wallet = walletEntry._wallet
+  const { accounts } = await wallet.features['standard:connect'].connect()
+  if (!accounts || accounts.length === 0) {
+    throw new Error('No accounts returned from wallet connect')
+  }
+  const account = accounts[0]
+  return {
+    address: account.address,
+    sign: async (bytes) => {
+      const [{ signature }] = await wallet.features['solana:signMessage'].signMessage({ account, message: bytes })
+      return signature
+    },
+  }
+}
+
 /**
  * Signs in with a discovered Solana wallet entry.
  * Supports both Wallet Standard and legacy window.solana providers.
  * Returns { user, address }.
  */
 export async function signInWithSolanaWallet(walletEntry) {
-  let address, signatureHex
-
-  if (walletEntry._legacy) {
-    await walletEntry._provider.connect()
-    address = walletEntry._provider.publicKey.toString()
-
-    const { data } = await generateWalletNonce({ address, chain: 'solana' })
-    const message = buildSignInMessage(data.nonce)
-    const messageBytes = new TextEncoder().encode(message)
-    const { signature } = await walletEntry._provider.signMessage(messageBytes, 'utf8')
-    signatureHex = Array.from(signature).map((b) => b.toString(16).padStart(2, '0')).join('')
-  } else {
-    const wallet = walletEntry._wallet
-    const { accounts } = await wallet.features['standard:connect'].connect()
-    if (!accounts || accounts.length === 0) {
-      throw new Error('No accounts returned from wallet connect')
-    }
-    const account = accounts[0]
-    address = account.address
-
-    const { data } = await generateWalletNonce({ address, chain: 'solana' })
-    const message = buildSignInMessage(data.nonce)
-    const messageBytes = new TextEncoder().encode(message)
-    const [{ signature }] = await wallet.features['solana:signMessage'].signMessage({
-      account,
-      message: messageBytes,
-    })
-    signatureHex = Array.from(signature).map((b) => b.toString(16).padStart(2, '0')).join('')
-  }
-
-  const { data: verifyData } = await verifyWalletSignature({ address, signature: signatureHex, chain: 'solana' })
-  const credential = await signInWithCustomToken(auth, verifyData.token)
+  const { address, sign } = await connectSolanaWallet(walletEntry)
+  const { nonceId, message } = await requestSignIn(address, 'solana')
+  const signature = toHex(await sign(new TextEncoder().encode(message)))
+  const credential = await redeemSignIn({ nonceId, address, signature, chain: 'solana' })
   return { user: credential.user, address }
 }
