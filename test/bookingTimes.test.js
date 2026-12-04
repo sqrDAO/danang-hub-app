@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
-const { bookingInterval } = require('../functions/bookingTimes.js')
+const { bookingInterval, usableInterval } = require('../functions/bookingTimes.js')
 
 const stamp = (iso) => ({ toDate: () => new Date(iso) })
 
@@ -30,4 +30,14 @@ test('a booking with a missing or unreadable time has no interval', () => {
     null
   ]
   for (const booking of broken) assert.equal(bookingInterval(booking), null)
+})
+
+test('a booking is judged on its own times only when it ends after it starts', () => {
+  const start = new Date('2030-06-10T02:00:00Z')
+  const end = new Date('2030-06-10T04:00:00Z')
+  assert.deepEqual(usableInterval({ startTime: start, endTime: end }), { start, end })
+  assert.equal(usableInterval({ startTime: end, endTime: start }), null)
+  assert.equal(usableInterval({ startTime: start, endTime: start }), null)
+  assert.equal(usableInterval({ startTime: 'soon', endTime: end }), null)
+  assert.equal(usableInterval({ endTime: end }), null)
 })

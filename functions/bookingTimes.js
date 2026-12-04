@@ -22,4 +22,15 @@ function bookingInterval(booking) {
   return start && end ? {start, end} : null;
 }
 
-module.exports = {bookingInterval, toDateOrNull};
+/**
+ * bookingInterval, for a booking about to be judged on its own times: an
+ * interval that does not end after it starts is unusable too.
+ * @param {Object} booking Booking data
+ * @return {{start: Date, end: Date}|null}
+ */
+function usableInterval(booking) {
+  const interval = bookingInterval(booking);
+  return interval && interval.end > interval.start ? interval : null;
+}
+
+module.exports = {bookingInterval, toDateOrNull, usableInterval};

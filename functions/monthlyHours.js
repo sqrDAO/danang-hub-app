@@ -15,6 +15,9 @@ const COUNTED_STATUSES = ["pending", "approved", "checked-in", "completed"];
 const DESK_PLAN_TYPES = ["fixed-desk", "partner-desk"];
 const HOUR_MS = 60 * 60 * 1000;
 const OFFSET_MS = HUB_UTC_OFFSET_HOURS * HOUR_MS;
+// How far before a month a booking with hours in it may start and still be
+// read (monthWindow).
+const LOOKBACK_DAYS = 31;
 
 /**
  * @param {*} value Firestore Timestamp or date-like value
@@ -44,8 +47,12 @@ function nextHubMonthStart(ms) {
 }
 
 /**
- * The span of hub months a range touches, padded by a day before so a
- * booking starting the evening before a month counts: [from, to) epoch ms.
+ * The start times to read so every booking with hours in the hub months a
+ * range touches is found: [from, to) epoch ms. The query selects on
+ * startTime, so it reaches back LOOKBACK_DAYS before the first month for
+ * bookings that start earlier and run into it. Members' own bookings last
+ * at most 24 hours (firestore.rules); the rest of the margin is for
+ * bookings an admin wrote or edited, which have no such cap.
  * @param {*} startTime Range start
  * @param {*} endTime Range end
  * @return {{from: number, to: number}}
@@ -56,8 +63,23 @@ function monthWindow(startTime, endTime) {
   const monthStart =
     Date.UTC(hub.getUTCFullYear(), hub.getUTCMonth(), 1) - OFFSET_MS;
   return {
-    from: monthStart - 24 * HOUR_MS,
+    from: monthStart - LOOKBACK_DAYS * 24 * HOUR_MS,
     to: nextHubMonthStart(toMs(endTime)),
+  };
+}
+
+/**
+ * monthWindow for bookings whose startTime is an ISO string (written before
+ * times were stored as timestamps): a timestamp range never matches them.
+ * Strings compare as text, so the window is a day wider each side to cover
+ * any UTC offset; hours are still worked out from the parsed times.
+ * @param {{from: number, to: number}} window A monthWindow
+ * @return {{from: string, to: string}} [from, to) ISO strings
+ */
+function legacyStringWindow(window) {
+  return {
+    from: new Date(window.from - 24 * HOUR_MS).toISOString(),
+    to: new Date(window.to + 24 * HOUR_MS).toISOString(),
   };
 }
 
@@ -164,6 +186,7 @@ module.exports = {
   countsTowardLimit,
   hoursByMonth,
   hubMonthKey,
+  legacyStringWindow,
   monthOverLimit,
   monthWindow,
   usageByMonth,
