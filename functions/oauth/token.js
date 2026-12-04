@@ -6,7 +6,7 @@ const {sha256, randomHex, ts, millis, expired, verifyPkce} =
   require("./util");
 const {resolveClient, checkScope} = require("./authorize");
 const {isUrlClientId} = require("./cimd");
-const {UNUSED_DOC, GRANTS} = require("./register");
+const {unusedCeiling, GRANTS} = require("./register");
 
 const ACCESS = /^dha_[a-f0-9]{64}$/;
 const REFRESH = /^dhr_[a-f0-9]{64}$/;
@@ -52,13 +52,15 @@ const writeTokens = (tx, db, grantId, grant, now) => {
 };
 
 // Every token exchange keeps a client alive 30 more days; the first one
-// also takes it off the unused-client ceiling.
+// also takes it off the unused-client ceiling it was counted against
+// (hosted or loopback, ./register.js unusedCeiling).
 // A CIMD client has no oauthClients doc to keep alive.
 const prepareClientUse = async (tx, db, clientId) => {
   if (isUrlClientId(clientId)) return () => {};
   const clientRef = db.collection("oauthClients").doc(clientId);
-  const unusedRef = db.collection("oauthRateLimits").doc(UNUSED_DOC);
   const client = (await tx.get(clientRef)).data();
+  const unusedRef = db.collection("oauthRateLimits")
+      .doc(unusedCeiling(Boolean(client && client.hosted)).doc);
   const unused = client && !client.usedAt ?
     (await tx.get(unusedRef)).data() : null;
   return (now) => {
@@ -124,6 +126,10 @@ const refreshTokens = (db, params, now) => {
   const token = params.refresh_token;
   if (typeof token !== "string" || !REFRESH.test(token)) {
     return Promise.resolve(invalidGrant("Unknown refresh token."));
+  }
+  // A repeated or nested form field parses to an array or object.
+  if (params.scope !== undefined && typeof params.scope !== "string") {
+    return Promise.resolve(fail("invalid_scope", "scope must be a string."));
   }
   const ref = tokens(db).doc(sha256(token));
   return db.runTransaction(async (tx) => {

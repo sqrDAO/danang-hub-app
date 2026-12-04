@@ -431,7 +431,7 @@ functions/
 | `oauthCodes` | Server-only SHA-256 hashes of authorization codes (60 s, single use; replaying a code that was already exchanged revokes its grant, a code burned by a failed PKCE check is just refused) |
 | `oauthGrants` | Server-only per-member app connections (client, redirect URI, scope, revoked flag, per-minute request counter, `lastUsedAt`), 90-day cap |
 | `oauthTokens` | Server-only SHA-256 hashes of `dha_` access (1 h) and `dhr_` refresh (30 days sliding, rotated on use) tokens with grant, member and audience |
-| `oauthRateLimits` | Server-only rate-limit counters: global hourly DCR cap for hosted callbacks, global and per-IP hourly caps for loopback DCR, global, per-IP and per-browser hourly caps for `/oauth/authorize`, unused-client buckets |
+| `oauthRateLimits` | Server-only rate-limit counters: global and per-IP hourly DCR caps for hosted callbacks and for loopback, global, per-IP and per-browser hourly caps for `/oauth/authorize`, hosted and loopback unused-client buckets |
 | `nonces` | Short-lived nonces for wallet auth (keyed by address, deleted after use) |
 | `projects` | Hosting project info linked to events |
 | `accountDeletions` | Server-only audit of admin account deletions: `deletedBy`, `deletedAt`, per-collection `counts` and `uidHash` (SHA-256 of the deleted uid); never the uid or profile data |
