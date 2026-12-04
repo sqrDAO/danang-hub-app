@@ -90,6 +90,18 @@ export const reviewEvent = async ({ eventId, expectedRevision, action, reason = 
   return result.data
 }
 
+// The only way a member changes an event's `attendees` or `waitlist`:
+// firestore.rules gives members no update on events. `action` is 'register',
+// 'unregister', 'joinWaitlist' or 'leaveWaitlist', and the server applies it
+// to the signed-in member only. A refusal is failed-precondition with
+// details.reason (see src/utils/eventRegistrationErrors.js). Local dev is
+// handled by the callers in services/events.js, which hold the member id.
+export const updateEventRegistration = async (eventId, action) => {
+  const update = httpsCallable(functions, 'updateEventRegistration')
+  const result = await update({ eventId, action })
+  return result.data
+}
+
 // The organizer's profile for the host modal. Members cannot read other
 // members' docs (firestore.rules), so it comes through the event: the callable
 // answers for approved events, or for the organizer and admins (#328).

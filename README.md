@@ -306,6 +306,7 @@ Picking a partner's desk reserves it for that partner: it is hidden from other m
 | `checkSlotAvailability` | Callable | Public slot availability check |
 | `editOwnEvent` | Callable | Validates and saves an organizer's future-event revision; resubmits live or rejected events |
 | `getEventOrganizer` | Callable | Signed-in members load the organizer profile of an approved event for the host modal (organizer and admins: any status); `members` stays unreadable to other members in `firestore.rules` |
+| `updateEventRegistration` | Callable | The only member write path to an event's `attendees`/`waitlist`: `{eventId, action}` with `register`, `unregister`, `joinWaitlist` or `leaveWaitlist`, applied to the signed-in member only, in a transaction. The event must be approved and not started; registering needs a free spot and the waitlist opens once the event is full |
 | `reviewEvent` | Callable | Admin-only revision-aware approval/rejection; changes status only |
 | `importEventFromUrl` | Callable | Reads a public event page (Luma, Meetup / `meetu.ps`, Eventbrite `.com` / `.co.uk`; exact hosts only) and returns a draft that pre-fills the create form; reserves one of 10 hourly import attempts in a server-only counter |
 | `removePartner` | Callable | Admin-only partner removal: detaches its members, releases its desk and deletes it, then cancels the members' upcoming Partner Desk days (`partner-removed`) |

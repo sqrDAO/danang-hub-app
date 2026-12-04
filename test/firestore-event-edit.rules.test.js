@@ -50,31 +50,6 @@ if (!hasEmulator) {
     ))
   })
 
-  test('registrations are allowed only on approved events', async () => {
-    await seedEvent('pending-event', event())
-    await seedEvent('approved-event', event({ status: 'approved' }))
-    const memberDb = testEnv.authenticatedContext('member-b').firestore()
-
-    await assertFails(updateDoc(
-      doc(memberDb, 'events', 'pending-event'),
-      { attendees: ['member-b'] }
-    ))
-    await assertSucceeds(updateDoc(
-      doc(memberDb, 'events', 'approved-event'),
-      { attendees: ['member-b'] }
-    ))
-  })
-
-  test('attendee writes cannot alter protected fields', async () => {
-    await seedEvent('protected-fields', event({ status: 'approved' }))
-    const memberDb = testEnv.authenticatedContext('member-b').firestore()
-
-    await assertFails(updateDoc(
-      doc(memberDb, 'events', 'protected-fields'),
-      { attendees: ['member-b'], capacity: 999 }
-    ))
-  })
-
   test('only never-approved pending events are organizer-deletable', async () => {
     await seedEvent('ever-approved', event({ everApproved: true }))
     await seedEvent('never-approved', event({ everApproved: false }))

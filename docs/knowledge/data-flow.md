@@ -262,16 +262,26 @@ pending ──admin reviewEvent(approve)──▶ approved      attendees[] ⇄ 
   **nodemailer** (SMTP from `EMAIL_*` env, `EMAIL_PASS` from Secret Manager), always sent
   but only to the organizer's verified Auth email (`getVerifiedEmail`); no preference
   turns it off.
-- **Register / waitlist** — `registerForEvent`/`unregisterFromEvent` use
-  `arrayUnion`/`arrayRemove` on `attendees`; `addToWaitlist`/`removeFromWaitlist` likewise.
-  These are bare client writes with no callable fallback, so `firestore.rules` carries a
-  dedicated update path: any signed-in member may write an **approved** event whose diff
-  touches **only** `attendees`/`waitlist`. Field scoping is all rules can do — there is no
-  array-diff primitive, so a member can still write *another* member's uid into those
-  arrays. Capacity is enforced client-side before registering, not by rules.
+- **Register / waitlist** — `registerForEvent`/`unregisterFromEvent`/`addToWaitlist`/
+  `removeFromWaitlist` (`src/services/events.js`) call the **`updateEventRegistration`**
+  callable with `{eventId, action}` (`register` | `unregister` | `joinWaitlist` |
+  `leaveWaitlist`). Members have no direct update on events in `firestore.rules`: rules
+  cannot diff array contents, so a member-writable list would be writable to any value.
+  The callable adds or removes `request.auth.uid` only, inside a transaction, and applies
+  the checks in `functions/eventRegistration.js`: the event is `approved` and has not
+  started; `register` needs a free spot (no `capacity` means no limit) and a `members`
+  doc; `joinWaitlist` needs a full event and a caller who is not registered. Repeating an
+  action is a no-op (`changed: false`). A refusal is `failed-precondition` with
+  `details.reason` (`not-approved`, `started`, `full`, `not-full`, `already-registered`),
+  mapped to a toast by `src/utils/eventRegistrationErrors.js`. The portal still checks
+  first (button state, `runFreshRegistration` for the `?action=register&eventId=` link),
+  but only to pick the message.
 - **`autoPromoteWaitlist`** (onUpdate trigger) — when `attendees` shrinks below `capacity`
-  and the waitlist is non-empty, promotes FIFO up to the free spots. Manual equivalent:
-  `promoteFromWaitlist()` in the service.
+  and the waitlist is non-empty, promotes FIFO up to the free spots. The callable never
+  promotes. Manual equivalent: `promoteFromWaitlist()` in the service (admin only).
+- **Stored lists are read defensively.** Functions read `attendees`/`waitlist` through
+  `toIdList` (`functions/docIds.js`): a non-array counts as empty and entries that are not
+  safe id strings are dropped. `createNotificationIfAbsent` refuses an unsafe `userId`.
 - **`sendEventReminders`** (hourly) — finds **approved** events 24–25h out (status is
   filtered in memory; the range query would otherwise need a composite index CI cannot
   deploy), then notifies **every** member except those with
@@ -301,6 +311,7 @@ client's `getFunctions(app, 'us-central1')` **must stay in sync**).
 | `checkBookingConflicts` | callable (auth required) | Day/hours + overlap check, desk capacity-aware |
 | `checkSlotAvailability` | callable (public) | Same check for public availability views |
 | `getAmenityBookingRanges` | callable (auth required) | Busy `startTime`/`endTime`/`status` ranges for an amenity over a window of at most 60 days, with no member identity. The booking calendar's only source for other members' bookings (§5) |
+| `updateEventRegistration` | callable (member) | Register / unregister / join / leave the waitlist for the caller's own uid; transaction; approved, not-started, capacity checks |
 | `editOwnEvent` | callable (organizer) | Validate a future-event revision; resubmit approved/rejected content |
 | `reviewEvent` | callable (admin) | Revision-aware approve/reject; status only |
 | `importEventFromUrl` | callable (any member) | Fetch a public Luma, Meetup or Eventbrite page (exact host allowlist, each redirect re-checked) and return a form draft from its `Event` JSON-LD; transactionally reserves one of 10 hourly attempts before fetching |
@@ -330,7 +341,7 @@ client's `getFunctions(app, 'us-central1')` **must stay in sync**).
 | `partners` | any signed-in user | admin only |
 | `amenities` | public | admin only (`reservedForPartnerId` marks a partner's desk; see `bookings`) |
 | `bookings` | owner or admin | owner create (status `pending`; **a desk reserved for a partner takes bookings only from that partner's members**; none of the admin/server-written fields, `pd_*` ids, `partner-desk` plans or `partner_*` plan groups; `renewalOf` only on a `fixed-desk` day with a `planGroupId`); owner update **only `status` and `updatedAt`**, with `status` either unchanged or `cancelled` from `pending` (or from `approved` on a `fixed-desk`/`partner-desk` day); owner delete only while `pending`; admin anything |
-| `events` | public | organizer create own (**must be `pending`**); organizer content updates only through `editOwnEvent`; any member may update **only `attendees`/`waitlist`** while the stored and result status are `approved`; organizer delete only a never-approved pending event; admin anything |
+| `events` | public | organizer create own (**must be `pending`**); organizer content updates only through `editOwnEvent`; **no member update** (`attendees`/`waitlist` change only through `updateEventRegistration`); organizer delete only a never-approved pending event; admin anything |
 | `projects` | public | admin only |
 | `notifications` | owner | owner may update **only the `read` field**; create/delete only via Admin SDK (Cloud Functions) |
 

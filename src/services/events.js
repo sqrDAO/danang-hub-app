@@ -5,18 +5,17 @@ import {
   getDoc,
   getDocFromServer,
   addDoc,
-  updateDoc,
   deleteDoc,
   query,
   where,
   orderBy,
   arrayUnion,
-  arrayRemove,
   runTransaction,
   getCountFromServer,
   Timestamp
 } from 'firebase/firestore'
 import { db } from './firebase'
+import { updateEventRegistration } from './functions'
 import { getMember } from './members'
 import { LOCAL_DEV_MODE } from '../utils/localDevMode'
 import { sortEventsNearestFirst } from '../utils/eventOrder'
@@ -361,54 +360,32 @@ export const deleteEvent = async (id) => {
   await deleteDoc(eventRef)
 }
 
+// Registration and the waitlist go through the updateEventRegistration
+// callable: members cannot write `attendees`/`waitlist` (firestore.rules), and
+// the server acts on the signed-in member only. `memberId` is used by local
+// dev alone, which has no Cloud Functions.
 export const registerForEvent = async (eventId, memberId) => {
   if (LOCAL_DEV_MODE) return registerLocalEvent(eventId, memberId)
-  const eventRef = doc(db, EVENTS_COLLECTION, eventId)
-  await updateDoc(eventRef, {
-    attendees: arrayUnion(memberId)
-  })
+  await updateEventRegistration(eventId, 'register')
 }
 
 export const unregisterFromEvent = async (eventId, memberId) => {
   if (LOCAL_DEV_MODE) return unregisterLocalEvent(eventId, memberId)
-  const eventRef = doc(db, EVENTS_COLLECTION, eventId)
-  await updateDoc(eventRef, {
-    attendees: arrayRemove(memberId)
-  })
+  await updateEventRegistration(eventId, 'unregister')
 }
 
 // Waitlist functions
 export const addToWaitlist = async (eventId, memberId) => {
   if (LOCAL_DEV_MODE) return addLocalWaitlist(eventId, memberId)
-  const eventRef = doc(db, EVENTS_COLLECTION, eventId)
-  const eventDoc = await getDoc(eventRef)
-  
-  if (!eventDoc.exists()) {
-    throw new Error('Event not found')
-  }
-  
-  const eventData = eventDoc.data()
-  const waitlist = eventData.waitlist || []
-  
-  // Don't add if already in waitlist
-  if (waitlist.includes(memberId)) {
-    return
-  }
-  
-  await updateDoc(eventRef, {
-    waitlist: arrayUnion(memberId)
-  })
+  await updateEventRegistration(eventId, 'joinWaitlist')
 }
 
 export const removeFromWaitlist = async (eventId, memberId) => {
   if (LOCAL_DEV_MODE) return removeLocalWaitlist(eventId, memberId)
-  const eventRef = doc(db, EVENTS_COLLECTION, eventId)
-  await updateDoc(eventRef, {
-    waitlist: arrayRemove(memberId)
-  })
+  await updateEventRegistration(eventId, 'leaveWaitlist')
 }
 
-// Promotion rewrites `waitlist` as a whole array, so it must read and write in
+// Admin only (firestore.rules). Promotion rewrites `waitlist` as a whole array, so it must read and write in
 // one transaction: a read-then-write would erase anyone who joined the waitlist
 // in between, and could race autoPromoteWaitlist past capacity.
 export const promoteFromWaitlist = async (eventId, count = 1) => {

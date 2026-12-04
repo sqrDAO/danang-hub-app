@@ -51,6 +51,8 @@ const {
 } = require("./monthlyHours");
 const {updatePendingBooking} = require("./bookingStatus");
 const {getNewlyPromoted} = require("./waitlist");
+const {isSafeDocIdPart, toIdList} = require("./docIds");
+const {decideRegistration} = require("./eventRegistration");
 const {buildEventStatusEmail} = require("./emailHtml");
 const {getTransporter} = require("./emailTransport");
 const {getPushTokens, decideMemberMarkers} = require("./pushTokens");
@@ -523,6 +525,48 @@ exports.reviewEvent = onCall(async (request) => {
 });
 
 // The host modal's organizer profile; access rules in eventOrganizer.js.
+// The only member write path to an event's `attendees` and `waitlist`
+// (firestore.rules gives members no update on events). It adds or removes
+// request.auth.uid and nothing else; the checks are in eventRegistration.js.
+// Promotion off the waitlist stays with autoPromoteWaitlist below.
+exports.updateEventRegistration = onCall(async (request) => {
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "User must be authenticated.");
+  }
+  const uid = request.auth.uid;
+  const {eventId, action} = request.data || {};
+  if (!isSafeDocIdPart(eventId)) {
+    throw new HttpsError("invalid-argument", "eventId is required.");
+  }
+
+  const eventRef = db.collection("events").doc(eventId);
+  const memberRef = db.collection("members").doc(uid);
+  return db.runTransaction(async (tx) => {
+    const [eventSnap, memberSnap] = await tx.getAll(eventRef, memberRef);
+    if (!eventSnap.exists) {
+      throw new HttpsError("not-found", "Event not found.");
+    }
+    const decision = decideRegistration({
+      action,
+      event: eventSnap.data(),
+      uid,
+      hasProfile: memberSnap.exists,
+      nowMs: Date.now(),
+    });
+    if (!decision.ok) {
+      throw new HttpsError(
+          decision.code, decision.message, {reason: decision.reason});
+    }
+    if (decision.changed) {
+      tx.update(eventRef, {
+        [decision.field]: decision.op === "add" ?
+          FieldValue.arrayUnion(uid) : FieldValue.arrayRemove(uid),
+      });
+    }
+    return {eventId, action, changed: decision.changed};
+  });
+});
+
 exports.getEventOrganizer = onCall((request) => getEventOrganizerProfile(
     db, request.auth && request.auth.uid, (request.data || {}).eventId));
 
@@ -722,17 +766,6 @@ exports.getAmenityBookingRanges = onCall(
 );
 
 // Firestore doc ids used for notifications/push markers must be path-safe.
-// Matches booking planGroupId rules (letters, digits, _-, length-capped).
-const SAFE_DOC_ID_PART = /^[A-Za-z0-9_-]{1,128}$/;
-
-/**
- * @param {*} value Candidate document-id segment
- * @return {boolean} True when value is safe to embed in a Firestore doc path
- */
-function isSafeDocIdPart(value) {
-  return typeof value === "string" && SAFE_DOC_ID_PART.test(value);
-}
-
 /**
  * Coerces a subject id into a path-safe document-id segment.
  * @param {*} subjectId Event, booking, or plan identifier
@@ -757,6 +790,15 @@ function toSafeSubjectId(subjectId, fallback = "default") {
  * @return {Promise<boolean>} True when a new notification was created
  */
 async function createNotificationIfAbsent(userId, type, subjectId, data) {
+  // userId is part of the document id, and some callers take it from stored
+  // lists (an event's attendees/waitlist), so it is checked like subjectId.
+  if (!isSafeDocIdPart(userId)) {
+    console.error("Unsafe notification user id; skipping", {
+      userId: String(userId || "").slice(0, 200),
+      type,
+    });
+    return false;
+  }
   const safeSubjectId = toSafeSubjectId(subjectId);
   const notificationId = `${type}_${userId}_${safeSubjectId}`;
   try {
@@ -2247,33 +2289,42 @@ exports.sendEventReminders = onSchedule(
         let notifiedCount = 0;
 
         for (const eventDoc of approved) {
-          const eventData = eventDoc.data();
-          const attendees = [...new Set(eventData.attendees || [])];
-          const waitlist = [...new Set(eventData.waitlist || [])];
-          const ctx = {
-            eventId: eventDoc.id,
-            title: eventData.title || eventData.name || "",
-            time: formatHubTime(eventData.date),
-            taken: attendees.length,
-            capacity: eventData.capacity || null,
-            waitlist,
-          };
+          // Per event: one event that fails must not cost the others in this
+          // hour their reminder (the window never comes round again).
+          try {
+            const eventData = eventDoc.data();
+            const attendees = toIdList(eventData.attendees);
+            const waitlist = toIdList(eventData.waitlist);
+            const ctx = {
+              eventId: eventDoc.id,
+              title: eventData.title || eventData.name || "",
+              time: formatHubTime(eventData.date),
+              taken: attendees.length,
+              capacity: eventData.capacity || null,
+              waitlist,
+            };
 
-          const segments = segmentReminderRecipients(
-              memberDocs, attendees, waitlist,
-          );
-          for (const segment of ["attendee", "waitlisted", "other"]) {
-            notifiedCount += await deliverReminderSegment(
-                segment, segments[segment], ctx,
+            const segments = segmentReminderRecipients(
+                memberDocs, attendees, waitlist,
             );
-          }
+            for (const segment of ["attendee", "waitlisted", "other"]) {
+              notifiedCount += await deliverReminderSegment(
+                  segment, segments[segment], ctx,
+              );
+            }
 
-          console.log(`Event reminder sent for ${ctx.title}`, {
-            eventId: ctx.eventId,
-            attendees: segments.attendee.length,
-            waitlisted: segments.waitlisted.length,
-            other: segments.other.length,
-          });
+            console.log(`Event reminder sent for ${ctx.title}`, {
+              eventId: ctx.eventId,
+              attendees: segments.attendee.length,
+              waitlisted: segments.waitlisted.length,
+              other: segments.other.length,
+            });
+          } catch (error) {
+            console.error("Error sending reminders for one event:", {
+              eventId: eventDoc.id,
+              error,
+            });
+          }
         }
 
         console.log(`Reminded ${notifiedCount} members across ` +
@@ -2667,9 +2718,9 @@ exports.notifyEventRevisionParticipants = onDocumentUpdated(
         return null;
       }
 
-      const recipients = [...new Set([
-        ...(after.attendees || []), ...(after.waitlist || []),
-      ])].filter((uid) => uid !== after.organizerId);
+      const recipients = toIdList([
+        ...toIdList(after.attendees), ...toIdList(after.waitlist),
+      ]).filter((uid) => uid !== after.organizerId);
       if (!recipients.length) return null;
 
       const eventId = event.params.eventId;
@@ -2928,10 +2979,8 @@ exports.autoPromoteWaitlist = onDocumentUpdated(
       // have changed again since this snapshot, so attendees/waitlist/capacity
       // are re-read inside the transaction below. Keeping the guard here also
       // stops this function's own write from re-entering.
-      const beforeAttendees =
-        (before.attendees && before.attendees.length) || 0;
-      const afterAttendees =
-        (after.attendees && after.attendees.length) || 0;
+      const beforeAttendees = toIdList(before.attendees).length;
+      const afterAttendees = toIdList(after.attendees).length;
 
       if (beforeAttendees <= afterAttendees) {
         return null;
@@ -2950,8 +2999,8 @@ exports.autoPromoteWaitlist = onDocumentUpdated(
           // waitlisted member until the current revision is live again.
           if (data.status !== "approved") return 0;
 
-          const attendees = data.attendees || [];
-          const waitlist = data.waitlist || [];
+          const attendees = toIdList(data.attendees);
+          const waitlist = toIdList(data.waitlist);
           const capacity = data.capacity;
 
           if (!capacity || waitlist.length === 0) return 0;
