@@ -234,20 +234,88 @@ test('DCR drops blank-rendering letters from client_name; a blank name is stored
   }
 })
 
-test('DCR: hosted callbacks share a global hourly cap, not a per-IP one', async () => {
+const CHATGPT = 'https://chatgpt.com/connector_platform_oauth_redirect'
+
+test('DCR: hosted callbacks share a global hourly cap across IPs', async () => {
   const { db, data } = makeStore()
   const now = Date.now()
   const hour = Math.floor(now / 3600000)
-  for (const ip of ['1.1.1.1', '1.1.1.1', '1.1.1.1', '1.1.1.1', '1.1.1.1', '1.1.1.1', '1.1.1.1',
-    '1.1.1.1', '1.1.1.1', '1.1.1.1', '1.1.1.1', '1.1.1.1']) {
-    assert.equal((await register(db, [CLAUDE], { ip, now })).status, 201)
-  }
-  data.set(`oauthRateLimits/dcr-hosted-${hour}`, { count: 499 })
+  for (let i = 0; i < 12; i++) assert.equal((await register(db, [CLAUDE], { ip: '1.1.1.1', now })).status, 201)
+  data.set(`oauthRateLimits/dcr-hosted-${hour}`, { count: LIMITS.hostedPerHour - 1 })
   assert.equal((await register(db, [CLAUDE], { ip: '9.9.9.9', now })).status, 201)
-  const capped = await register(db, ['https://chatgpt.com/connector_platform_oauth_redirect'], { ip: '8.8.8.8', now })
+  const capped = await register(db, [CHATGPT], { ip: '8.8.8.8', now })
   assert.equal(capped.status, 429)
   assert.ok(Number(capped.headers['Retry-After']) > 0)
   assert.equal((await register(db, [CLAUDE], { ip: '8.8.8.8', now: now + 3600000 })).status, 201)
+})
+
+// GHSA-g3jf-h3ch-vxjm item 6.
+test('DCR: one IP at the hosted per-IP limit gets 429 while another IP still registers', async () => {
+  const { db, data } = makeStore()
+  const now = Date.now()
+  const hour = Math.floor(now / 3600000)
+  for (let i = 0; i < LIMITS.hostedPerIpHour; i++) {
+    assert.equal((await register(db, [i % 2 ? CLAUDE : CHATGPT], { ip: '7.7.7.7', now })).status, 201)
+  }
+  const capped = await register(db, [CLAUDE], { ip: '7.7.7.7', now })
+  assert.equal(capped.status, 429)
+  assert.ok(Number(capped.headers['Retry-After']) > 0)
+  assert.equal(data.get(`oauthRateLimits/dcr-hosted-${hour}`).count, LIMITS.hostedPerIpHour, 'a refused registration counts nowhere')
+  assert.equal((await register(db, [CLAUDE], { ip: '7.7.7.8', now })).status, 201, 'another IP still registers')
+  assert.equal((await register(db, ['http://localhost:3000/callback'], { ip: '7.7.7.7', now })).status, 201,
+    'the loopback per-IP bucket is separate')
+  assert.equal((await register(db, [CLAUDE], { ip: '7.7.7.7', now: now + 3600000 })).status, 201, 'the bucket is hourly')
+  assert.ok(LIMITS.hostedPerHour >= 5 * LIMITS.hostedPerIpHour, 'filling the global hosted bucket takes at least 5 IPs')
+  assert.ok(24 * LIMITS.hostedPerIpHour < LIMITS.unusedClients, 'one IP cannot fill the hosted ceiling in its 24 h window')
+})
+
+test('DCR: hosted registrations from IPv6 /64s in one /48 share a network bucket', async () => {
+  const { db, data } = makeStore()
+  const now = Date.now()
+  const ipOf = (v6) => clientIp({ headers: { 'x-forwarded-for': v6 } }).ip
+  data.set(`oauthRateLimits/dcr-hnet-${hash('2001:db8:1::/48').slice(0, 16)}-${Math.floor(now / 3600000)}`, { count: LIMITS.hostedPerIpHour - 1 })
+  assert.equal((await register(db, [CLAUDE], { ip: ipOf('2001:db8:1:7::1'), now })).status, 201)
+  assert.equal((await register(db, [CLAUDE], { ip: ipOf('2001:db8:1:8::1'), now })).status, 429)
+  assert.equal((await register(db, [CLAUDE], { ip: ipOf('2001:db8:2:8::1'), now })).status, 201)
+})
+
+test('DCR: the hosted and loopback unused-client ceilings are separate; neither blocks the other', async () => {
+  const loopback = ['http://localhost:3000/callback']
+  const now = Date.now()
+  const hour = Math.floor(now / 3600000)
+  const hostedFull = makeStore()
+  hostedFull.data.set('oauthRateLimits/dcr-unused', { buckets: { [hour]: LIMITS.unusedClients } })
+  assert.equal((await register(hostedFull.db, [CLAUDE], { now })).status, 503)
+  assert.equal((await register(hostedFull.db, loopback, { now })).status, 201, 'a full hosted ceiling does not block loopback')
+  assert.equal((await register(hostedFull.db, [CLAUDE, ...loopback], { now })).status, 201, 'a mixed registration is a loopback one')
+  assert.equal(hostedFull.data.get('oauthRateLimits/dcr-unused').buckets[hour], LIMITS.unusedClients)
+  assert.equal(hostedFull.data.get('oauthRateLimits/dcr-unused-loopback').buckets[hour], 2)
+
+  const loopbackFull = makeStore()
+  loopbackFull.data.set('oauthRateLimits/dcr-unused-loopback', { buckets: { [hour]: LIMITS.unusedLoopbackClients } })
+  const full = await register(loopbackFull.db, loopback, { now })
+  assert.equal(full.status, 503)
+  assert.equal(full.headers['Retry-After'], '3600')
+  assert.equal((await register(loopbackFull.db, [CLAUDE], { now })).status, 201, 'a full loopback ceiling does not block hosted')
+  assert.equal(loopbackFull.data.get('oauthRateLimits/dcr-unused').buckets[hour], 1)
+  assert.ok(24 * LIMITS.loopbackPerHour < LIMITS.unusedLoopbackClients, 'the loopback hourly cap keeps loopback under its ceiling')
+})
+
+test('DCR: a loopback client\'s first token exchange frees a slot in the loopback ceiling only', async () => {
+  const store = makeStore()
+  const now = Date.now()
+  const hour = Math.floor(now / 3600000)
+  const redirect = 'http://localhost:3000/callback'
+  const { client_id: clientId } = (await register(store.db, [redirect], { now })).body
+  const started = await authorize(store.db, authorizeQuery(clientId, { redirect_uri: redirect }), { now })
+  const consent = createConsentService(store.db, auth, allow)
+  const { redirectUrl } = await consent.handle(uid, { action: 'approve', request: requestOf(started), browser: browserOf(started) }, now)
+  const code = new URL(redirectUrl).searchParams.get('code')
+  store.data.set('oauthRateLimits/dcr-unused', { buckets: { [hour]: 7 } })
+  assert.equal(store.data.get('oauthRateLimits/dcr-unused-loopback').buckets[hour], 1)
+  assert.equal((await exchange(store.db, clientId, code, now, { redirect_uri: redirect })).status, 200)
+  assert.equal(store.data.get('oauthRateLimits/dcr-unused-loopback').buckets[hour], 0)
+  assert.equal(store.data.get('oauthRateLimits/dcr-unused').buckets[hour], 7, 'the hosted counter is untouched')
 })
 
 test('DCR: loopback redirects are limited per IP per hour', async () => {
@@ -371,7 +439,7 @@ test('DCR: loopback registrations share a global hourly cap below the unused-cli
   assert.equal(data.has(`oauthRateLimits/dcr-ip-${hash16('203.0.113.2')}-${hour}`), false,
     'a refused registration counts nowhere')
   assert.equal((await register(db, [CLAUDE], { ip: '203.0.113.2', now })).status, 201, 'hosted callbacks are unaffected')
-  assert.ok(24 * LIMITS.loopbackPerHour < LIMITS.unusedClients, 'loopback alone cannot fill the ceiling in its 24 h window')
+  assert.ok(24 * LIMITS.loopbackPerHour < LIMITS.unusedLoopbackClients, 'loopback alone cannot fill its ceiling in its 24 h window')
 })
 
 test('authorize: one IP gets authorizePerIpHour stored requests an hour, enough for a room of new browsers', async () => {
@@ -800,6 +868,22 @@ test('refresh rotates tokens; reusing a rotated refresh token revokes the whole 
   assert.equal(docs(store.data, 'oauthGrants')[0][1].revoked, true)
   assert.equal((await refresh(store.db, flow.clientId, third.body.refresh_token, now + 4000)).body.error, 'invalid_grant')
   assert.equal((await validateAccessToken(store.db, third.body.access_token, { now })).reason, 'unknown')
+})
+
+test('refresh with a non-string scope is a 400 invalid_scope, not a 500, and leaves the token usable', async () => {
+  const store = makeStore()
+  const now = Date.now()
+  const flow = await approved(store, now)
+  const first = (await exchange(store.db, flow.clientId, flow.code, now)).body
+  const withScope = (scope) => token(store.db, { grant_type: 'refresh_token', client_id: flow.clientId,
+    refresh_token: first.refresh_token, scope }, { now: now + 1000, ...FORM })
+  for (const scope of [['bookings', 'bookings'], { a: 'bookings' }, 7, null]) {
+    const refused = await withScope(scope)
+    assert.equal(refused.status, 400, JSON.stringify(scope))
+    assert.equal(refused.body.error, 'invalid_scope', JSON.stringify(scope))
+  }
+  assert.equal((await withScope('bookings admin')).body.error, 'invalid_grant', 'an unknown scope string keeps its existing answer')
+  assert.equal((await withScope('bookings offline_access')).status, 200)
 })
 
 test('refresh tokens slide 30 days but never outlive the 90-day grant', async () => {

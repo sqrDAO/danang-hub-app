@@ -2,12 +2,19 @@
 const logger = require("firebase-functions/logger");
 const {HOUR, LIFETIME, LIMITS} = require("./config");
 const {
-  sha256, randomHex, ts, isAllowedRedirect, isHostedRedirect, loopbackParts,
+  sha256, randomHex, ts, isAllowedRedirect, isHostedRedirect,
 } = require("./util");
 const {networkKey} = require("./clientIp");
 
 const GRANTS = ["authorization_code", "refresh_token"];
+// Unused-client counters, one per registration class (./config.js
+// unusedClients). The hosted one keeps the name the single shared counter
+// had.
 const UNUSED_DOC = "dcr-unused";
+const UNUSED_LOOPBACK_DOC = "dcr-unused-loopback";
+const unusedCeiling = (hosted) => hosted ?
+  {doc: UNUSED_DOC, max: LIMITS.unusedClients} :
+  {doc: UNUSED_LOOPBACK_DOC, max: LIMITS.unusedLoopbackClients};
 const UNUSED_WINDOW_HOURS = 24;
 // Control and format characters (\p{Cf} covers U+180E), line and paragraph
 // separators, and letters that render blank: the Hangul fillers and the
@@ -78,37 +85,47 @@ const pruneBuckets = (buckets, hour) => Object.fromEntries(
     Object.entries(buckets || {})
         .filter(([key]) => Number(key) > hour - UNUSED_WINDOW_HOURS));
 
-// Hosted callbacks (Claude, ChatGPT) come from shared egress IPs, so they
-// share one global hourly cap. Any loopback redirect is limited per IP and,
-// because an IP can still be borrowed or rotated (#327), by a global
-// loopback cap too. Returns the buckets to check, all of which must pass.
-// An IPv6 key also counts against its /48 (./clientIp.js networkKey).
-const limitsFor = (uris, ip, hour) => {
-  const loopback = uris.some((uri) => loopbackParts(uri));
-  if (!loopback) {
-    return [{id: `dcr-hosted-${hour}`, max: LIMITS.hostedPerHour,
-      warn: "oauth: hosted DCR at 50% of hourly cap"}];
-  }
+const hash16 = (value) => sha256(String(value)).slice(0, 16);
+// Per-IP bucket, plus the IPv6 /48 one when the key is an IPv6 /64
+// (./clientIp.js networkKey).
+const perIp = (prefix, ip, hour, max) => {
   const key = ip || "unknown";
   const network = networkKey(key);
   return [
-    {id: `dcr-ip-${sha256(String(key)).slice(0, 16)}-${hour}`,
-      max: LIMITS.loopbackPerIpHour},
-    ...(network ? [{id: `dcr-net-${sha256(network).slice(0, 16)}-${hour}`,
-      max: LIMITS.loopbackPerIpHour}] : []),
-    {id: `dcr-loopback-${hour}`, max: LIMITS.loopbackPerHour,
-      warn: "oauth: loopback DCR at 50% of global hourly cap"},
+    {id: `dcr-${prefix}ip-${hash16(key)}-${hour}`, max},
+    ...(network ?
+      [{id: `dcr-${prefix}net-${hash16(network)}-${hour}`, max}] : []),
   ];
 };
+
+// The buckets to check, all of which must pass. Every registration is
+// limited per IP and per IPv6 /48 and, because an IP can still be borrowed
+// or rotated (#327), by a global cap for its class. Hosted callbacks
+// (Claude, ChatGPT) come from shared egress IPs, so their per-IP allowance
+// is larger and counted apart from the loopback one (./config.js LIMITS).
+const limitsFor = (hosted, ip, hour) => hosted ? [
+  ...perIp("h", ip, hour, LIMITS.hostedPerIpHour),
+  {id: `dcr-hosted-${hour}`, max: LIMITS.hostedPerHour,
+    warn: "oauth: hosted DCR at 50% of hourly cap"},
+] : [
+  ...perIp("", ip, hour, LIMITS.loopbackPerIpHour),
+  {id: `dcr-loopback-${hour}`, max: LIMITS.loopbackPerHour,
+    warn: "oauth: loopback DCR at 50% of global hourly cap"},
+];
 
 const registerClient = async (db, body, {ip, now = Date.now()} = {}) => {
   const {metadata, error} = validateMetadata(body);
   if (error) return error;
   const hour = Math.floor(now / HOUR);
   const limits = db.collection("oauthRateLimits");
-  const buckets = limitsFor(metadata.redirectUris, ip, hour)
+  // Hosted means every redirect is a hosted callback; one loopback
+  // redirect makes it a loopback registration. The client document keeps
+  // the flag so token.js frees the slot in the same counter.
+  const hosted = metadata.redirectUris.every(isHostedRedirect);
+  const buckets = limitsFor(hosted, ip, hour)
       .map((limit) => ({...limit, ref: limits.doc(limit.id)}));
-  const unusedRef = limits.doc(UNUSED_DOC);
+  const ceiling = unusedCeiling(hosted);
+  const unusedRef = limits.doc(ceiling.doc);
   const clientId = "dhc_" + randomHex(16);
   const retryHour = String(Math.ceil(((hour + 1) * HOUR - now) / 1000));
   // Warnings are logged after the transaction: Firestore may rerun it.
@@ -121,7 +138,7 @@ const registerClient = async (db, body, {ip, now = Date.now()} = {}) => {
       counts.push((counter && counter.count) || 0);
     }
     const unused = (await tx.get(unusedRef)).data() || {};
-    if (unusedCount(unused.buckets, hour) >= LIMITS.unusedClients) {
+    if (unusedCount(unused.buckets, hour) >= ceiling.max) {
       return fail(503, "temporarily_unavailable",
           "Too many unused clients; try again later.",
           {"Retry-After": "3600"});
@@ -143,7 +160,7 @@ const registerClient = async (db, body, {ip, now = Date.now()} = {}) => {
     tx.set(unusedRef, {buckets: unusedBuckets});
     tx.set(db.collection("oauthClients").doc(clientId), {
       ...metadata, createdAt: now, registeredHour: hour, usedAt: null,
-      hosted: metadata.redirectUris.every(isHostedRedirect),
+      hosted,
       expiresAt: ts(now + LIFETIME.unusedClient),
     });
     return {status: 201, body: {
@@ -162,5 +179,5 @@ const registerClient = async (db, body, {ip, now = Date.now()} = {}) => {
 
 module.exports = {
   registerClient, validateMetadata, unusedCount, cleanName, UNUSED_DOC,
-  GRANTS,
+  UNUSED_LOOPBACK_DOC, unusedCeiling, GRANTS,
 };

@@ -17,12 +17,12 @@ jobs:
       contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@v2
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2
         with:
-          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DANANG_HUB_APP }}
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PREVIEW }}
 
       # Channel ids are `pr<number>-<branch>`, so the trailing dash keeps pr23
       # from matching pr239, and `live` can never match.
@@ -30,7 +30,7 @@ jobs:
         env:
           PREFIX: pr${{ github.event.pull_request.number }}-
         run: |
-          channels=$(npx --yes firebase-tools hosting:channel:list --project danang-hub-app --json)
+          channels=$(npx --yes firebase-tools@15.25.1 hosting:channel:list --project danang-hub-app --json)
           ids=$(node -e 'for (const c of JSON.parse(require("fs").readFileSync(0)).result.channels) console.log(c.name.split("/").pop())' <<<"$channels")
           ids=$(grep "^${PREFIX}" <<<"$ids" || true)
           if [ -z "$ids" ]; then
@@ -38,5 +38,5 @@ jobs:
             exit 0
           fi
           for id in $ids; do
-            npx --yes firebase-tools hosting:channel:delete "$id" --project danang-hub-app --force
+            npx --yes firebase-tools@15.25.1 hosting:channel:delete "$id" --project danang-hub-app --force
           done

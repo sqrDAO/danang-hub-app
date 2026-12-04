@@ -52,13 +52,17 @@ service firebase.storage {
       allow delete: if isAuthenticated() && request.auth.uid == userId;
     }
 
-    // Event banner images (authenticated users when creating event, 5MB max)
-    // contentType may be missing for some uploads (e.g. generated images), so allow image/* or octet-stream
+    // Event banner images (5MB max). A signed-in member may add a banner but
+    // never replace one: every member writes to this shared folder, so an
+    // update rule would let anyone swap the banner of someone else's event.
+    // The app uploads each banner under a new timestamped name and only as
+    // JPEG, PNG or WebP (src/services/storage.js), so that is all this takes.
     match /events/banners/{fileName} {
       allow read: if true;
-      allow write: if isAuthenticated() &&
-                     (isImageFile() || request.resource.contentType == 'application/octet-stream') &&
-                     isValidSize();
+      allow create: if isAuthenticated() &&
+                      request.resource.contentType in ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'] &&
+                      isValidSize();
+      allow update: if false;
       allow delete: if isAdmin();
     }
     

@@ -303,7 +303,6 @@ Picking a partner's desk reserves it for that partner: it is hidden from other m
 | `oauth` | HTTPS request | OAuth 2.1 authorization server for MCP connectors (#263), served through Hosting rewrites on `app.danangblockchainhub.com`: protected-resource and authorization-server metadata, dynamic client registration (Claude, ChatGPT and loopback callbacks only), Client ID Metadata Documents for four allowlisted client URLs (ChatGPT, Claude, Claude Code, Codex; fetched with a 3 s / 16 KB cap, no redirects, cached 1 h), authorize (binds the request to the browser with a `__session` cookie; RFC 9207 `iss` on every response), the consent page's `POST /oauth/consent-action` (describe, approve, deny; ID token + same browser), token (PKCE S256, rotating refresh tokens) and revoke. Discovery on (`DISCOVERY_ENABLED` in `functions/oauth/config.js`) |
 | `manageMcpToken` | Callable | Issue, inspect and revoke the signed-in member’s one personal token (90-day expiry); `listGrants`/`revokeGrant` list and disconnect the member's sign-in apps (Profile → Connected apps) |
 | `checkBookingConflicts` | Callable | Server-side validation to prevent double-bookings |
-| `checkSlotAvailability` | Callable | Public slot availability check |
 | `editOwnEvent` | Callable | Validates and saves an organizer's future-event revision; resubmits live or rejected events |
 | `getEventOrganizer` | Callable | Signed-in members load the organizer profile of an approved event for the host modal (organizer and admins: any status); `members` stays unreadable to other members in `firestore.rules` |
 | `reviewEvent` | Callable | Admin-only revision-aware approval/rejection; changes status only |
@@ -431,7 +430,7 @@ functions/
 | `oauthCodes` | Server-only SHA-256 hashes of authorization codes (60 s, single use; replaying a code that was already exchanged revokes its grant, a code burned by a failed PKCE check is just refused) |
 | `oauthGrants` | Server-only per-member app connections (client, redirect URI, scope, revoked flag, per-minute request counter, `lastUsedAt`), 90-day cap |
 | `oauthTokens` | Server-only SHA-256 hashes of `dha_` access (1 h) and `dhr_` refresh (30 days sliding, rotated on use) tokens with grant, member and audience |
-| `oauthRateLimits` | Server-only rate-limit counters: global hourly DCR cap for hosted callbacks, global and per-IP hourly caps for loopback DCR, global, per-IP and per-browser hourly caps for `/oauth/authorize`, unused-client buckets |
+| `oauthRateLimits` | Server-only rate-limit counters: global and per-IP hourly DCR caps for hosted callbacks and for loopback, global, per-IP and per-browser hourly caps for `/oauth/authorize`, hosted and loopback unused-client buckets |
 | `nonces` | Short-lived nonces for wallet auth (keyed by address, deleted after use) |
 | `projects` | Hosting project info linked to events |
 | `accountDeletions` | Server-only audit of admin account deletions: `deletedBy`, `deletedAt`, per-collection `counts` and `uidHash` (SHA-256 of the deleted uid); never the uid or profile data |
