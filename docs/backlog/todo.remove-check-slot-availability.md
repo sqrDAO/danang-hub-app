@@ -7,7 +7,7 @@ Advisory: GHSA-g3jf-h3ch-vxjm (private), item 5
 Stop handing out other members' booking ids and times. `checkSlotAvailability` needed no sign-in and nothing calls it, and `checkBookingConflicts` returned the overlapping bookings to any member although the client only reads the verdict.
 
 ## Files
-- `functions/index.js` (edited) — delete `checkSlotAvailability` and the now unused `isWithinBusinessHours`; `checkBookingConflicts` returns only `hasConflicts`
+- `functions/index.js` (edited) — delete `checkSlotAvailability` and the now unused `isWithinBusinessHours` and `isWeekday`; `checkBookingConflicts` returns only `hasConflicts`
 - `README.md`, `docs/knowledge/data-flow.md`, `.github/copilot-instructions.md` (edited) — drop the function from the tables
 
 ## Acceptance

@@ -118,18 +118,6 @@ function getMinutesSinceMidnight(date, timeZone) {
 }
 
 /**
- * @param {Date} date The date to check
- * @return {boolean} True if Monday–Friday in hub timezone
- */
-function isWeekday(date) {
-  const weekday = new Intl.DateTimeFormat("en-US", {
-    timeZone: HUB_TIMEZONE,
-    weekday: "short",
-  }).format(date);
-  return !["Sat", "Sun"].includes(weekday);
-}
-
-/**
  * Returns the day-of-week index (0=Sun … 6=Sat) for a given date in the hub
  * timezone.
  * @param {Date|string} date
