@@ -9,15 +9,21 @@ on:
 jobs:
   build_and_deploy:
     runs-on: ubuntu-latest
+    # This job holds the production service-account key: give its GitHub
+    # token only what the hosting action needs (a check run on the commit).
+    permissions:
+      checks: write
+      contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node and dependencies
         uses: ./.github/actions/setup-deps
         with:
-          # npx firebase-tools (unpinned) for rules/functions, plus the hosting action.
-          npx-cache: firebase-deploy
+          # firebase-tools through npx for rules/functions and the hosting
+          # action. Keep the version in step with the steps below.
+          npx-cache: deploy-firebase-tools@15.25.1
 
       - name: Build
         run: npm run build
@@ -29,10 +35,9 @@ jobs:
           VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
           VITE_FIREBASE_VAPID_KEY: ${{ secrets.VITE_FIREBASE_VAPID_KEY }}
-          VITE_GEMINI_API_KEY: ${{ secrets.VITE_GEMINI_API_KEY }}
 
       - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@v2
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DANANG_HUB_APP }}
 
@@ -42,21 +47,22 @@ jobs:
       # `--only storage` (resolves the default bucket first) both fail the job.
       # Indexes and Storage rules stay manual owner deploys; see docs/backlog.
       - name: Deploy Firestore rules
-        run: npx firebase-tools deploy --only firestore:rules --project danang-hub-app --non-interactive
+        run: npx --yes firebase-tools@15.25.1 deploy --only firestore:rules --project danang-hub-app --non-interactive
 
       - name: Deploy Cloud Functions
-        run: npx firebase-tools deploy --only functions --project danang-hub-app --non-interactive
+        run: npx --yes firebase-tools@15.25.1 deploy --only functions --project danang-hub-app --non-interactive
 
       # Hosting last: a new client may rely on a new function response (e.g. the
       # closure-day 'slot-unavailable' reason, #136), so the backend goes live
       # first. A failed backend deploy also holds back the site that needs it.
       - name: Deploy to Firebase Hosting
-        uses: FirebaseExtended/action-hosting-deploy@v0
+        uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a # v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DANANG_HUB_APP }}
           channelId: live
           projectId: danang-hub-app
+          firebaseToolsVersion: 15.25.1
 
   # Publishes a GitHub release, tagged v<package.json version>, the first time
   # that version ships, with that version's CHANGELOG.md section as notes.
@@ -75,7 +81,7 @@ jobs:
       contents: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
