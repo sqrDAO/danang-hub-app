@@ -60,7 +60,9 @@ jobs:
         uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a # v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DANANG_HUB_APP }}
+          # Hosting-only account: this job runs code from the pull request
+          # branch, so it never gets the production deploy key.
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PREVIEW }}
           projectId: danang-hub-app
           firebaseToolsVersion: 15.25.1
           # Backstop for firebase-hosting-pr-cleanup.yml (default is 7d).

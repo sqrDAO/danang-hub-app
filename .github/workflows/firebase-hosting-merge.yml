@@ -9,8 +9,13 @@ on:
 jobs:
   build_and_deploy:
     runs-on: ubuntu-latest
-    # This job holds the production service-account key: give its GitHub
-    # token only what the hosting action needs (a check run on the commit).
+    # The production service-account key is a secret of this environment,
+    # which only runs from main: a pull request branch cannot read it, even
+    # by editing a workflow. Pull request jobs use a separate hosting-only
+    # account (FIREBASE_SERVICE_ACCOUNT_PREVIEW).
+    environment: production
+    # Give the GitHub token only what the hosting action needs (a check run
+    # on the commit).
     permissions:
       checks: write
       contents: read

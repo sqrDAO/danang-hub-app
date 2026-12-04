@@ -22,7 +22,7 @@ jobs:
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2
         with:
-          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DANANG_HUB_APP }}
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PREVIEW }}
 
       # Channel ids are `pr<number>-<branch>`, so the trailing dash keeps pr23
       # from matching pr239, and `live` can never match.
