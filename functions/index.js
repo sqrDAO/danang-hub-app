@@ -2691,9 +2691,14 @@ exports.notifyEventRevisionParticipants = onDocumentUpdated(
       return null;
     });
 
-// Wallet address shapes, by chain. The address doubles as the nonces/{address}
-// document id, so this is the only thing standing between request.data and a
-// Firestore document path — validate before any read or write.
+// Wallet sign-in. walletMessage.js holds the pure half: message text, domain
+// allowlist, record checks and signature verification.
+const {
+  isNonceId, resolveSignInOrigin, walletIdentity, createSignInRecord,
+  checkSignInRecord, isValidWalletSignature,
+} = require("./walletMessage");
+
+// Wallet address shapes, by chain — validate before any read or write.
 const WALLET_ADDRESS_RULES = {
   ethereum: {
     pattern: /^0x[0-9a-fA-F]{40}$/,
@@ -2709,9 +2714,7 @@ const WALLET_CHAINS = Object.keys(WALLET_ADDRESS_RULES);
 
 /**
  * Rejects unknown chains and malformed addresses before the caller touches
- * Firestore. Without this, an unknown chain falls through both verify branches
- * in verifyWalletSignature, leaves uid undefined, and throws an opaque
- * "internal" — after the transaction has already consumed the nonce.
+ * Firestore or builds a sign-in message.
  * @param {*} address Claimed wallet address
  * @param {*} chain Claimed chain, one of WALLET_CHAINS
  * @throws {HttpsError} invalid-argument when either value is unusable
@@ -2735,116 +2738,118 @@ function assertValidWalletInput(address, chain) {
   }
 }
 
-// Generate a one-time nonce for wallet authentication
+const walletEmulator = () => process.env.FUNCTIONS_EMULATOR === "true";
+
+// Expired sign-in docs of one wallet read per cleanup pass.
+const WALLET_NONCE_SWEEP = 20;
+
+/**
+ * Best effort: drops the wallet's own expired nonces when it asks for a new
+ * one. Live nonces are never touched, so nobody else's request can cancel a
+ * sign-in in progress. The Firestore TTL policy on `expireAt` removes the rest.
+ * @param {string} uid eth_<addr> or sol_<addr>
+ * @param {number} now Epoch ms
+ */
+async function sweepExpiredWalletNonces(uid, now) {
+  try {
+    const snapshot = await db.collection("nonces")
+        .where("uid", "==", uid).limit(WALLET_NONCE_SWEEP).get();
+    const expired = snapshot.docs.filter((doc) => {
+      const {expireAt} = doc.data();
+      return !expireAt || expireAt.toMillis() <= now;
+    });
+    await Promise.all(expired.map((doc) => doc.ref.delete()));
+  } catch (error) {
+    console.error("Wallet nonce cleanup failed:", error);
+  }
+}
+
+const readWalletNonce = (snapshot) => {
+  if (!snapshot.exists) return null;
+  const {expireAt, ...record} = snapshot.data();
+  return {...record, expiresAtMs: expireAt ? expireAt.toMillis() : 0};
+};
+
+// Issue the message a wallet has to sign. It is built here, never by the
+// client, and stored under a random id that only this caller learns.
 exports.generateWalletNonce = onCall(
     async (request) => {
-      const {address, chain} = request.data;
+      const {address, chain} = request.data || {};
 
       assertValidWalletInput(address, chain);
 
-      const nonce = crypto.randomBytes(32).toString("hex");
-      const now = Date.now();
-      const expiresAt = now + 5 * 60 * 1000;
+      const origin = resolveSignInOrigin(
+          request.rawRequest && request.rawRequest.headers.origin,
+          {emulator: walletEmulator(), appUrl: process.env.APP_URL},
+      );
+      if (!origin) {
+        throw new HttpsError(
+            "permission-denied",
+            "Wallet sign-in is not available from this site.",
+        );
+      }
 
-      await db.collection("nonces").doc(address).set({
-        nonce,
-        createdAt: now,
-        expiresAt,
+      const now = Date.now();
+      const {expiresAtMs, ...record} = createSignInRecord({
+        address, chain, origin, now,
+        nonce: crypto.randomBytes(16).toString("hex"),
+      });
+      await sweepExpiredWalletNonces(record.uid, now);
+
+      const nonceId = crypto.randomBytes(16).toString("hex");
+      // create(), not set(): an existing doc is never replaced.
+      await db.collection("nonces").doc(nonceId).create({
+        ...record,
+        expireAt: Timestamp.fromMillis(expiresAtMs),
       });
 
-      return {nonce};
+      return {nonceId, message: record.message};
     },
 );
 
-// Verify wallet signature and return a Firebase custom token
+// Verify the signature over the stored message and return a custom token
 exports.verifyWalletSignature = onCall(
     async (request) => {
-      const {address, signature, chain} = request.data;
+      const {nonceId, address, signature, chain} = request.data || {};
 
-      if (!address || !signature || !chain) {
+      if (!nonceId || !address || !signature || !chain) {
         throw new HttpsError(
             "invalid-argument",
-            "address, signature, and chain are required",
+            "nonceId, address, signature, and chain are required",
         );
       }
 
       assertValidWalletInput(address, chain);
-
-      const nonceRef = db.collection("nonces").doc(address);
-      let nonce;
-
-      await db.runTransaction(async (tx) => {
-        const nonceDoc = await tx.get(nonceRef);
-
-        if (!nonceDoc.exists) {
-          throw new HttpsError(
-              "not-found",
-              "Nonce not found. Please try again.",
-          );
-        }
-
-        const {nonce: storedNonce, expiresAt} = nonceDoc.data();
-
-        if (Date.now() > expiresAt) {
-          tx.delete(nonceRef);
-          throw new HttpsError(
-              "deadline-exceeded",
-              "Nonce expired. Please try again.",
-          );
-        }
-
-        // Atomically consume the nonce to prevent replay attacks
-        tx.delete(nonceRef);
-        nonce = storedNonce;
-      });
-
-      const message = `Sign in to Da Nang Blockchain Hub\nNonce: ${nonce}`;
-      let uid;
-
-      if (chain === "ethereum") {
-        const {ethers} = require("ethers");
-        let recoveredAddress;
-        try {
-          recoveredAddress = ethers.verifyMessage(message, signature);
-        } catch (err) {
-          throw new HttpsError(
-              "invalid-argument",
-              "Invalid signature",
-          );
-        }
-        if (recoveredAddress.toLowerCase() !== address.toLowerCase()) {
-          throw new HttpsError(
-              "permission-denied",
-              "Signature verification failed",
-          );
-        }
-        uid = `eth_${address.toLowerCase()}`;
-      } else if (chain === "solana") {
-        const nacl = require("tweetnacl");
-        const bs58 = require("bs58");
-        try {
-          const msgBytes = Buffer.from(message, "utf8");
-          const sigBytes = Buffer.from(signature, "hex");
-          const pubkeyBytes = bs58.decode(address);
-          const valid = nacl.sign.detached.verify(
-              msgBytes, sigBytes, pubkeyBytes,
-          );
-          if (!valid) {
-            throw new HttpsError(
-                "permission-denied",
-                "Signature verification failed",
-            );
-          }
-        } catch (err) {
-          if (err instanceof HttpsError) throw err;
-          throw new HttpsError(
-              "invalid-argument",
-              "Invalid signature",
-          );
-        }
-        uid = `sol_${address}`;
+      if (!isNonceId(nonceId)) {
+        throw new HttpsError("invalid-argument", "Invalid nonce id");
       }
 
+      const nonceRef = db.collection("nonces").doc(nonceId);
+      const claim = {address, chain, emulator: walletEmulator()};
+      const assertRedeemable = (snapshot) => {
+        const record = readWalletNonce(snapshot);
+        const refused = checkSignInRecord(record, {...claim, now: Date.now()});
+        if (refused) throw new HttpsError(refused.code, refused.message);
+        return record;
+      };
+
+      // The signature is checked before the nonce is spent, so a failed
+      // attempt leaves it usable for the wallet that can really sign it.
+      const record = assertRedeemable(await nonceRef.get());
+      if (!isValidWalletSignature(record, signature)) {
+        throw new HttpsError(
+            "permission-denied",
+            "Signature verification failed",
+        );
+      }
+
+      // Atomically consume the nonce to prevent replay attacks
+      await db.runTransaction(async (tx) => {
+        assertRedeemable(await tx.get(nonceRef));
+        tx.delete(nonceRef);
+      });
+
+      const {uid} = walletIdentity(address, chain);
       const token = await getAuth().createCustomToken(uid);
       return {token};
     },

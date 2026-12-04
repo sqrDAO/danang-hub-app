@@ -12,7 +12,7 @@ Live app: **https://app.danangblockchainhub.com**
 - **Firebase Authentication** — Google OAuth and Email/Password sign-in
 - **EVM Wallet Login** — auto-discovers all EIP-6963 compatible wallets (MetaMask, Rabby, Coinbase Wallet, etc.)
 - **Solana Wallet Login** — any Wallet Standard compatible wallet (Phantom, Solflare, Backpack, etc.); on Android, also mobile wallet apps such as Seed Vault through the Solana Mobile Wallet Adapter
-- **Wallet Auth Flow** — sign a server-generated nonce → verify signature via Cloud Function → Firebase custom token
+- **Wallet Auth Flow** — sign a server-written sign-in message (EIP-4361 for EVM, the same layout for Solana) naming the app's domain, the wallet address, a single-use nonce and a 5-minute expiry → verify signature via Cloud Function → Firebase custom token
 - **Role-Based Access** — admin and member roles with protected routes
 - **User Profiles** — avatar upload, bio, LinkedIn, website, connected wallet address
 
@@ -310,8 +310,8 @@ Picking a partner's desk reserves it for that partner: it is hidden from other m
 | `importEventFromUrl` | Callable | Reads a public event page (Luma, Meetup / `meetu.ps`, Eventbrite `.com` / `.co.uk`; exact hosts only) and returns a draft that pre-fills the create form; reserves one of 10 hourly import attempts in a server-only counter |
 | `removePartner` | Callable | Admin-only partner removal: detaches its members, releases its desk and deletes it, then cancels the members' upcoming Partner Desk days (`partner-removed`) |
 | `deleteMemberAccount` | Callable | Admin-only account deletion (#356): anonymizes the member's bookings, cancels upcoming ones silently (`account-deleted`), removes them from upcoming event lists, deletes never-published hosted events, deletes their tokens, notifications, push tokens, Storage files, profile and Auth user, and writes an `accountDeletions` audit entry. See [Account deletion](#account-deletion) |
-| `generateWalletNonce` | Callable | Generates a 32-byte hex nonce for wallet sign-in (5-min expiry) |
-| `verifyWalletSignature` | Callable | Verifies EVM or Solana signature → returns Firebase custom token |
+| `generateWalletNonce` | Callable | Builds the wallet sign-in message (allowlisted domain and URI, address, chain, nonce, 5-min expiry), stores it under a random id and returns `{nonceId, message}`; refuses web origins outside the app's domains |
+| `verifyWalletSignature` | Callable | Verifies the EVM or Solana signature over the stored message for `nonceId`, consumes the nonce once → returns Firebase custom token |
 | `autoCheckoutExpiredBookings` | Scheduled (hourly) | Auto-completes bookings past their end time or booking date, then syncs Partner Desk days (books attached members on their partner's desk 28 days ahead, cancels days of detached members); cancels unapproved renewal days instead of completing them, and sends Fixed Desk ending reminders 3 days ahead |
 | `autoApproveDeskBooking` | Firestore trigger (onCreate) | Cancels a member's single desk booking that would go over 40 desk hours that month (`monthly-hours-limit`), otherwise auto-approves available single desk bookings (never desk plans) or notifies admins of manual review work; booking review push follows the same path for opted-in admins |
 | `notifyBookingApproval` | Firestore trigger (onUpdate) | Writes a member in-app notification when a booking is approved, or cancelled for them by an admin/script (`cancelledReason` set), and sends the matching push for opted-in members |
@@ -432,7 +432,7 @@ functions/
 | `oauthGrants` | Server-only per-member app connections (client, redirect URI, scope, revoked flag, per-minute request counter, `lastUsedAt`), 90-day cap |
 | `oauthTokens` | Server-only SHA-256 hashes of `dha_` access (1 h) and `dhr_` refresh (30 days sliding, rotated on use) tokens with grant, member and audience |
 | `oauthRateLimits` | Server-only rate-limit counters: global hourly DCR cap for hosted callbacks, global and per-IP hourly caps for loopback DCR, global, per-IP and per-browser hourly caps for `/oauth/authorize`, unused-client buckets |
-| `nonces` | Short-lived nonces for wallet auth (keyed by address, deleted after use) |
+| `nonces` | Server-only wallet sign-in requests under a random id: address, chain, `uid`, nonce, the message to sign, `expireAt` (5 minutes; Firestore TTL field). Deleted on use; a wallet's expired ones are deleted when it asks again |
 | `projects` | Hosting project info linked to events |
 | `accountDeletions` | Server-only audit of admin account deletions: `deletedBy`, `deletedAt`, per-collection `counts` and `uidHash` (SHA-256 of the deleted uid); never the uid or profile data |
 
