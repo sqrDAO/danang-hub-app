@@ -42,6 +42,7 @@ const {
   isPendingRenewal,
   plansEndingSoon,
 } = require("./renewals");
+const {bookingInterval} = require("./bookingTimes");
 const {
   MONTHLY_DESK_HOURS,
   MONTHLY_HOURS_LIMIT_REASON,
@@ -249,10 +250,13 @@ async function computeBookingAvailability({
     const booking = doc.data();
     // A renewal waiting for an admin does not hold the desk.
     if (!holdsSeat(booking)) return;
-    const bookingStart = typeof booking.startTime.toDate === "function" ?
-      booking.startTime.toDate() : new Date(booking.startTime);
-    const bookingEnd = typeof booking.endTime.toDate === "function" ?
-      booking.endTime.toDate() : new Date(booking.endTime);
+    const interval = bookingInterval(booking);
+    if (!interval) {
+      console.warn(`Skipping booking ${doc.id}: unreadable times`);
+      return;
+    }
+    const bookingStart = interval.start;
+    const bookingEnd = interval.end;
 
     // Check for overlap
     if (
@@ -635,16 +639,6 @@ const OCCUPYING_STATUSES = ["pending", "approved", "checked-in"];
 const MAX_RANGE_WINDOW_DAYS = 60;
 const MAX_RANGE_WINDOW_MS = MAX_RANGE_WINDOW_DAYS * 24 * 60 * 60 * 1000;
 
-/**
- * @param {*} value Firestore Timestamp or date-like value
- * @return {string} ISO-8601 string
- */
-function toIsoString(value) {
-  const date = value && typeof value.toDate === "function" ?
-    value.toDate() : new Date(value);
-  return date.toISOString();
-}
-
 // Occupancy for the booking calendar, stripped of who booked what.
 //
 // Members cannot run this query themselves: firestore.rules scopes their
@@ -704,9 +698,14 @@ exports.getAmenityBookingRanges = onCall(
         snapshot.forEach((doc) => {
           const booking = doc.data();
           if (!holdsSeat(booking)) return;
+          const interval = bookingInterval(booking);
+          if (!interval) {
+            console.warn(`Skipping booking ${doc.id}: unreadable times`);
+            return;
+          }
           ranges.push({
-            startTime: toIsoString(booking.startTime),
-            endTime: toIsoString(booking.endTime),
+            startTime: interval.start.toISOString(),
+            endTime: interval.end.toISOString(),
             status: booking.status,
           });
         });
@@ -2393,12 +2392,13 @@ exports.autoApproveDeskBooking = onDocumentCreated(
           return null;
         }
 
-        if (isAutoApprovable(booking, amenity)) {
+        const interval = bookingInterval(booking);
+        if (interval && isAutoApprovable(booking, amenity)) {
           const {hasConflicts} = await computeBookingAvailability({
             amenityId: booking.amenityId,
             amenity,
-            startTime: booking.startTime.toDate().toISOString(),
-            endTime: booking.endTime.toDate().toISOString(),
+            startTime: interval.start.toISOString(),
+            endTime: interval.end.toISOString(),
             excludeBookingId: bookingId,
           });
 

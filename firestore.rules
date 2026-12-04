@@ -149,6 +149,25 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
     
+    // Every booking is written with a real time range. The availability
+    // callables and the desk auto-approval read all active bookings of an
+    // amenity, so a document without usable times would break booking for
+    // everyone on that amenity (functions/bookingTimes.js skips such a
+    // document as a second line of defence).
+    function bookingTimesValid() {
+      return request.resource.data.get('startTime', null) is timestamp &&
+             request.resource.data.get('endTime', null) is timestamp &&
+             request.resource.data.endTime > request.resource.data.startTime;
+    }
+
+    // A member's booking is one visit: the app writes a multi-day plan as
+    // one document per day, so a single document never spans more than a day.
+    function memberBookingTimesValid() {
+      return bookingTimesValid() &&
+             request.resource.data.endTime <=
+               request.resource.data.startTime + duration.value(24, 'h');
+    }
+
     // Bookings collection
     match /bookings/{bookingId} {
       // A member may read only their own bookings. The booking calendar needs
@@ -173,6 +192,7 @@ service cloud.firestore {
       // Partner Desk days are the server's alone. The MCP server stamps
       // source through the Admin SDK. Client writes must preserve its origin.
       allow create: if isAuthenticated() && isOwner(request.resource.data.memberId) &&
+                       memberBookingTimesValid() &&
                        !('source' in request.resource.data) &&
                        (!('status' in request.resource.data) ||
                         request.resource.data.status == 'pending') &&
@@ -198,6 +218,7 @@ service cloud.firestore {
                         (request.resource.data.planGroupId is string &&
                          request.resource.data.planGroupId.matches('^[A-Za-z0-9_-]{1,64}$')));
       allow create: if isAdmin() &&
+                       bookingTimesValid() &&
                        !('source' in request.resource.data) &&
                        (!('planGroupId' in request.resource.data) ||
                         (request.resource.data.planGroupId is string &&
