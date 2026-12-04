@@ -191,31 +191,9 @@ function isWithinAmenityHours(startTime, endTime, amenity) {
 }
 
 /**
- * @param {string} startTime ISO start time
- * @param {string} endTime ISO end time
- * @return {boolean} True if within 8am-6pm Mon–Fri Vietnam time, same day
- */
-function isWithinBusinessHours(startTime, endTime) {
-  const startDate = new Date(startTime);
-  const endDate = new Date(endTime);
-  if (!isWeekday(startDate)) return false;
-  const fmt = (d) => new Intl.DateTimeFormat("en-CA", {
-    timeZone: HUB_TIMEZONE,
-    year: "numeric", month: "2-digit", day: "2-digit",
-  }).format(d);
-  if (fmt(startDate) !== fmt(endDate)) return false;
-  const startMins = getMinutesSinceMidnight(startDate, HUB_TIMEZONE);
-  const endMins = getMinutesSinceMidnight(endDate, HUB_TIMEZONE);
-  const openMins = BUSINESS_START_HOUR * 60;
-  const closeMins = BUSINESS_END_HOUR * 60;
-  if (endMins <= startMins) return false;
-  return startMins >= openMins && endMins <= closeMins;
-}
-
-/**
  * Counts overlapping active bookings for an amenity/time-slot and derives
- * whether the slot is at capacity. Shared by checkBookingConflicts,
- * checkSlotAvailability, and the desk auto-approval trigger.
+ * whether the slot is at capacity. Shared by checkBookingConflicts and
+ * the desk auto-approval trigger.
  * @param {object} params
  * @param {string} params.amenityId
  * @param {object|null} params.amenity Amenity doc data, or null if missing
@@ -363,11 +341,14 @@ exports.checkBookingConflicts = onCall(
           }
         }
 
-        const {hasConflicts, conflicts} = await computeBookingAvailability({
+        // Only the verdict leaves the server: the overlapping bookings'
+        // ids and times belong to other members (the calendar's busy ranges
+        // come from getAmenityBookingRanges, without ids).
+        const {hasConflicts} = await computeBookingAvailability({
           amenityId, amenity, startTime, endTime, excludeBookingId,
         });
 
-        return {hasConflicts, conflicts};
+        return {hasConflicts};
       } catch (error) {
         // The day/hours rejections above are answers, not failures: clients
         // skip a slot-unavailable day, so it must not become "internal".
@@ -562,74 +543,6 @@ exports.importEventFromUrl = onCall(async (request) => {
   }
   return draft;
 });
-
-// Check slot availability - no auth (for chatbot, public availability)
-exports.checkSlotAvailability = onCall(
-    async (request) => {
-      const {amenityId, startTime, endTime} = request.data;
-
-      if (!amenityId || !startTime || !endTime) {
-        throw new HttpsError(
-            "invalid-argument",
-            "amenityId, startTime, and endTime are required",
-        );
-      }
-
-      const closure = rangeOverlapsClosure(startTime, endTime);
-      if (closure) {
-        return {
-          available: false,
-          error: `The Hub is closed ${closure.start} to ${closure.end} ` +
-            `(${closure.label}).`,
-        };
-      }
-
-      try {
-        const amenityRef = db.collection("amenities").doc(amenityId);
-        const amenityDoc = await amenityRef.get();
-        const amenity = amenityDoc.exists ? amenityDoc.data() : null;
-
-        if (amenity) {
-          // Always enforce available days for every amenity type
-          if (!isOnAvailableDay(startTime, amenity)) {
-            return {
-              available: false,
-              error: "This amenity is not available on that day.",
-            };
-          }
-
-          if (AMENITY_TYPES_WITH_BUSINESS_HOURS.includes(amenity.type)) {
-            if (!isWithinBusinessHours(startTime, endTime)) {
-              return {
-                available: false,
-                error: "Desks, meeting rooms, and podcast rooms are only " +
-                  "available Mon–Fri, 8 AM–6 PM (Vietnam time).",
-              };
-            }
-          }
-        }
-
-        const {hasConflicts, conflicts} = await computeBookingAvailability({
-          amenityId, amenity, startTime, endTime,
-        });
-
-        return {
-          available: !hasConflicts,
-          conflicts: conflicts.map((c) => ({
-            id: c.id,
-            startTime: c.startTime.toISOString(),
-            endTime: c.endTime.toISOString(),
-          })),
-        };
-      } catch (error) {
-        console.error("Error checking slot availability:", error);
-        throw new HttpsError(
-            "internal",
-            "Error checking availability",
-        );
-      }
-    },
-);
 
 // Statuses that occupy a slot on the booking calendar.
 const OCCUPYING_STATUSES = ["pending", "approved", "checked-in"];

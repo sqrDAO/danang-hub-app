@@ -118,8 +118,6 @@ pending ──admin──▶ approved ──member/admin──▶ checked-in ─
 - **Desks allow concurrency**: `AMENITY_TYPES_WITH_CAPACITY_CONCURRENCY = ["desk"]` —
   overlaps conflict only when `overlapCount >= capacity`. All other types are
   single-occupancy.
-- `checkSlotAvailability` is the same check minus auth (public availability views), but
-  uses the fixed `isWithinBusinessHours` (Mon–Fri 9–18) instead of per-amenity hours.
 
 ### Monthly desk-hours limit — `functions/monthlyHours.js`
 
@@ -299,7 +297,6 @@ client's `getFunctions(app, 'us-central1')` **must stay in sync**).
 | Function | Trigger | Effect |
 |---|---|---|
 | `checkBookingConflicts` | callable (auth required) | Day/hours + overlap check, desk capacity-aware |
-| `checkSlotAvailability` | callable (public) | Same check for public availability views |
 | `getAmenityBookingRanges` | callable (auth required) | Busy `startTime`/`endTime`/`status` ranges for an amenity over a window of at most 60 days, with no member identity. The booking calendar's only source for other members' bookings (§5) |
 | `editOwnEvent` | callable (organizer) | Validate a future-event revision; resubmit approved/rejected content |
 | `reviewEvent` | callable (admin) | Revision-aware approve/reject; status only |
