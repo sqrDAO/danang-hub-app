@@ -208,17 +208,20 @@ firebase deploy --only firestore:indexes
 firebase deploy --only storage
 ```
 
-#### New callable functions: owner invoker setup
+#### New callable functions: invoker setup
 
-CI can update existing functions but cannot set the Cloud Run invoker IAM policy
-for a newly added callable. Its first deploy can fail with **“Failed to set the
-IAM Policy” / “Unable to set the invoker”**. Because Functions deploy before
-Hosting, that failure also skips Hosting; later merges may remain blocked until
-an owner fixes the affected service. Keep this setup manual rather than granting
-CI broader IAM permissions. Flag new functions in the PR checklist and arrange
-for a project owner to handle the first deployment.
+A newly added callable must be made publicly invokable on its first deploy.
+Since 2026-12-04 (#372) the CI deploy account can do that itself: it holds the
+project custom role `ciFunctionInvokerSetter`, which carries only
+`run.services.getIamPolicy` and `run.services.setIamPolicy`. Do not replace it
+with a broader role such as Cloud Run Admin.
 
-After merging a new callable, if this invoker error occurs:
+The deploy job publishes Functions, then Firestore rules, then Hosting. If the
+Functions step fails, nothing after it runs, so rules and the site never get
+ahead of the backend they need; later merges stay blocked until the step passes.
+
+If a first deploy still fails with **“Failed to set the IAM Policy” / “Unable to
+set the invoker”** (for example the role was removed), an owner can do it by hand:
 
 1. A project owner opens **Cloud Run** in project **danang-hub-app**, region
    **us-central1**, and identifies the affected function's backing service from
