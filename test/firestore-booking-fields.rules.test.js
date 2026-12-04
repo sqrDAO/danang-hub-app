@@ -20,6 +20,12 @@ const booking = (overrides = {}) => ({
   ...overrides
 })
 
+const without = (key) => {
+  const data = booking()
+  delete data[key]
+  return data
+}
+
 const seed = async (path, id, data) => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), path, id), data)
@@ -44,6 +50,38 @@ if (!hasEmulator) {
 
   test('a plain member booking can still be created', async () => {
     await assertSucceeds(setDoc(doc(memberDb(), 'bookings', 'plain'), booking()))
+  })
+
+  test('a booking needs a real time range of at most a day', async () => {
+    const adminDb = testEnv.authenticatedContext('admin-a').firestore()
+    const start = new Date('2030-01-02T02:00:00.000Z')
+    const bad = [
+      without('startTime'),
+      without('endTime'),
+      booking({ startTime: '2030-01-02T02:00:00.000Z' }),
+      booking({ endTime: 1893549600000 }),
+      booking({ endTime: null }),
+      booking({ startTime: start, endTime: start }),
+      booking({ startTime: start, endTime: new Date('2030-01-02T01:00:00.000Z') })
+    ]
+    for (const [i, data] of bad.entries()) {
+      await assertFails(setDoc(doc(memberDb(), 'bookings', `bad-time-${i}`), data))
+      await assertFails(setDoc(doc(adminDb, 'bookings', `bad-time-admin-${i}`), data))
+    }
+    const twoDays = booking({ startTime: start, endTime: new Date('2030-01-04T02:00:00.000Z') })
+    await assertFails(setDoc(doc(memberDb(), 'bookings', 'too-long'), twoDays))
+    await assertSucceeds(setDoc(doc(adminDb, 'bookings', 'admin-long'), twoDays))
+    const fullDay = booking({ startTime: start, endTime: new Date('2030-01-03T02:00:00.000Z') })
+    await assertSucceeds(setDoc(doc(memberDb(), 'bookings', 'full-day'), fullDay))
+  })
+
+  test('a legacy booking without times can still be cancelled or reviewed', async () => {
+    const adminDb = testEnv.authenticatedContext('admin-a').firestore()
+    const legacy = without('endTime')
+    await seed('bookings', 'legacy-own', legacy)
+    await seed('bookings', 'legacy-admin', legacy)
+    await assertSucceeds(updateDoc(doc(memberDb(), 'bookings', 'legacy-own'), { status: 'cancelled' }))
+    await assertSucceeds(updateDoc(doc(adminDb, 'bookings', 'legacy-admin'), { status: 'cancelled' }))
   })
 
   test('only the server can assign or remove booking source attribution', async () => {
