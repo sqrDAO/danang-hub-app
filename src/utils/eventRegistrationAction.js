@@ -36,8 +36,9 @@ const registrationOutcome = (event, memberId) => {
 }
 
 // The caller supplies a server-only read. No cached list participates in this
-// decision. This remains best-effort: another client can fill the last seat
-// between the read and write until capacity is enforced atomically server-side.
+// decision. It only picks the message: the updateEventRegistration callable
+// re-checks status, start time and capacity in a transaction, so a seat taken
+// between this read and the write is refused there.
 export const runFreshRegistration = async ({ eventId, memberId, loadEvent, isActive, register, queryClient }) => {
   let event
   try {

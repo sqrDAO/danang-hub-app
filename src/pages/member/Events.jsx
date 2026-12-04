@@ -33,6 +33,7 @@ import { promptPushOptInAfterSuccess } from '../../utils/pushOptInPrompt'
 import { parseHubDateTime } from '../../utils/timezone'
 import { EVENT_LIST_KEYS, isEventFull, registerFromEventCard, runFreshRegistration } from '../../utils/eventRegistrationAction'
 import { consumeCreateAction } from '../../utils/consumeCreateAction'
+import { getRegistrationErrorKey, isRegistrationRefusal } from '../../utils/eventRegistrationErrors'
 import { useTranslation } from 'react-i18next'
 import './Events.css'
 import './Profile.css'
@@ -302,6 +303,14 @@ const useEventActionMutations = ({
     clearActionParams(searchParams, setSearchParams)
   }
 
+  // A refusal means the cached card is out of date (full, started, under
+  // review), so reload the lists along with naming the reason.
+  const handleActionError = (error, fallbackKey) => {
+    if (isRegistrationRefusal(error)) invalidate('upcomingEvents', 'approvedEvents')
+    showToast(t(getRegistrationErrorKey(error, fallbackKey)), 'error')
+    resetActionState()
+  }
+
   const registerMutation = useMutation({
     mutationFn: ({ eventId, memberId }) => registerForEvent(eventId, memberId),
     // myEvents is not invalidated: getMyEvents filters organizerId == uid,
@@ -317,8 +326,7 @@ const useEventActionMutations = ({
     },
     onError: (error) => {
       console.error('Registration error:', error)
-      showToast(t('toast.eventRegisterFailed'), 'error')
-      resetActionState()
+      handleActionError(error, 'toast.eventRegisterFailed')
     }
   })
 
@@ -332,10 +340,7 @@ const useEventActionMutations = ({
       showToast(t('toast.eventUnregisterSuccess'), 'success')
       resetActionState()
     },
-    onError: () => {
-      showToast(t('toast.eventUnregisterFailed'), 'error')
-      resetActionState()
-    }
+    onError: (error) => handleActionError(error, 'toast.eventUnregisterFailed')
   })
 
   const waitlistMutation = useMutation({
@@ -347,10 +352,7 @@ const useEventActionMutations = ({
       showToast(t('toast.waitlistJoined'), 'info')
       resetActionState()
     },
-    onError: () => {
-      showToast(t('toast.waitlistJoinFailed'), 'error')
-      resetActionState()
-    }
+    onError: (error) => handleActionError(error, 'toast.waitlistJoinFailed')
   })
 
   const removeWaitlistMutation = useMutation({
@@ -362,10 +364,7 @@ const useEventActionMutations = ({
       showToast(t('toast.waitlistRemoved'), 'info')
       resetActionState()
     },
-    onError: () => {
-      showToast(t('toast.waitlistRemoveFailed'), 'error')
-      resetActionState()
-    }
+    onError: (error) => handleActionError(error, 'toast.waitlistRemoveFailed')
   })
 
   // Opens the event page too, before the await so the popup isn't blocked.

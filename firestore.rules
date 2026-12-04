@@ -268,21 +268,17 @@ service cloud.firestore {
                        request.resource.data.status == 'pending';
       // Admins can create an event in any status
       allow create: if isAdmin();
-      // Organizer content editing is only through the editOwnEvent callable.
-      // Any signed-in member may register / unregister / join / leave the
-      // waitlist only while the event is live (approved).
+      // Members have NO direct update on events. Organizer content editing is
+      // only through the editOwnEvent callable, and registering, unregistering,
+      // joining and leaving the waitlist only through updateEventRegistration.
       //
-      // SCOPE: this restricts WHICH FIELDS a write may touch, never WHICH
-      // ELEMENT changed inside them — rules have no array-diff primitive, so
-      // a member can still write another member's uid into `attendees`. That
-      // is accepted: the blast radius is a wrong name on an attendee list,
-      // while status/capacity/date/organizerId stay locked. Closing it means
-      // moving attendee writes behind a callable that checks request.auth.uid.
-      allow update: if isAuthenticated() &&
-                       resource.data.status == 'approved' &&
-                       request.resource.data.status == 'approved' &&
-                       request.resource.data.diff(resource.data).affectedKeys()
-                         .hasOnly(['attendees', 'waitlist']);
+      // `attendees` and `waitlist` used to be member-writable here, scoped to
+      // those two fields. Rules have no array-diff primitive, so that scoping
+      // could not say WHICH element changed: the lists were writable to any
+      // value. The callable (Admin SDK, bypasses rules) adds or removes
+      // request.auth.uid only, and checks status, start time and capacity in
+      // a transaction. Do not reintroduce a member update path for these
+      // fields; extend the callable instead.
       // Admins can update any event
       allow update: if isAdmin();
       // Organizers can delete their own events, but only while still pending.
