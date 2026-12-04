@@ -42,14 +42,23 @@ const {
   isPendingRenewal,
   plansEndingSoon,
 } = require("./renewals");
-const {bookingInterval} = require("./bookingTimes");
+const {bookingInterval, usableInterval} = require("./bookingTimes");
+const {
+  HUB_TIMEZONE,
+  amenitySlotRefusal,
+  isWithinAmenityHours,
+  slotRefusal,
+} = require("./slotChecks");
 const {
   MONTHLY_DESK_HOURS,
   MONTHLY_HOURS_LIMIT_REASON,
+  legacyStringWindow,
   monthOverLimit,
   monthWindow,
 } = require("./monthlyHours");
-const {updatePendingBooking} = require("./bookingStatus");
+const {
+  approvePendingIfFree, updatePendingBooking,
+} = require("./bookingStatus");
 const {getNewlyPromoted} = require("./waitlist");
 const {buildEventStatusEmail} = require("./emailHtml");
 const {getTransporter} = require("./emailTransport");
@@ -87,135 +96,13 @@ async function getVerifiedEmail(uid) {
   }
 }
 
-const HUB_TIMEZONE = "Asia/Ho_Chi_Minh";
-const BUSINESS_START_HOUR = 9;
-const BUSINESS_END_HOUR = 18;
-
-const AMENITY_TYPES_WITH_BUSINESS_HOURS = [
-  "desk", "meeting-room", "podcast-room",
-];
-
 // Amenity types that support multiple concurrent bookings up to capacity
 const AMENITY_TYPES_WITH_CAPACITY_CONCURRENCY = ["desk"];
 
 /**
- * @param {Date} date The date to extract time from
- * @param {string} timeZone IANA timezone (e.g. Asia/Ho_Chi_Minh)
- * @return {number} Minutes since midnight in that timezone
- */
-function getMinutesSinceMidnight(date, timeZone) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  }).formatToParts(date);
-  const hour = parseInt(parts.find((p) => p.type === "hour").value, 10);
-  const minute = parseInt(parts.find((p) => p.type === "minute").value, 10);
-  const second = parseInt(parts.find((p) => p.type === "second").value, 10);
-  return hour * 60 + minute + second / 60;
-}
-
-/**
- * @param {Date} date The date to check
- * @return {boolean} True if Monday–Friday in hub timezone
- */
-function isWeekday(date) {
-  const weekday = new Intl.DateTimeFormat("en-US", {
-    timeZone: HUB_TIMEZONE,
-    weekday: "short",
-  }).format(date);
-  return !["Sat", "Sun"].includes(weekday);
-}
-
-/**
- * Returns the day-of-week index (0=Sun … 6=Sat) for a given date in the hub
- * timezone.
- * @param {Date|string} date
- * @return {number}
- */
-function getDayNumber(date) {
-  const weekdayShort = new Intl.DateTimeFormat("en-US", {
-    timeZone: HUB_TIMEZONE, weekday: "short",
-  }).format(new Date(date));
-  const DAY_INDEX = {Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6};
-  return DAY_INDEX[weekdayShort] ?? -1;
-}
-
-/**
- * Returns true if the booking start time falls on one of the amenity's
- * configured available days.  Reads top-level fields (availableDays) from the
- * amenity document.  Defaults to Mon–Fri when not set.
- * @param {string} startTime ISO start time
- * @param {Object} amenity Amenity Firestore document data
- * @return {boolean}
- */
-function isOnAvailableDay(startTime, amenity) {
-  const availableDays = Array.isArray(amenity && amenity.availableDays) ?
-    amenity.availableDays : [1, 2, 3, 4, 5];
-  return availableDays.includes(getDayNumber(startTime));
-}
-
-/**
- * @param {string} startTime ISO start time
- * @param {string} endTime ISO end time
- * @param {Object} amenity Amenity data with optional availability config
- * @return {boolean} True if within the amenity's configured hours and days
- */
-function isWithinAmenityHours(startTime, endTime, amenity) {
-  const startDate = new Date(startTime);
-  const endDate = new Date(endTime);
-  // Read top-level amenity fields (not nested under amenity.availability)
-  const avail = amenity || {};
-  const startHour = typeof avail.startHour === "number" ?
-    avail.startHour : BUSINESS_START_HOUR;
-  const endHour = typeof avail.endHour === "number" ?
-    avail.endHour : BUSINESS_END_HOUR;
-
-  // Day check is handled by isOnAvailableDay; skip it here.
-  if (!isOnAvailableDay(startTime, amenity)) return false;
-
-  const fmt = (d) => new Intl.DateTimeFormat("en-CA", {
-    timeZone: HUB_TIMEZONE,
-    year: "numeric", month: "2-digit", day: "2-digit",
-  }).format(d);
-  if (fmt(startDate) !== fmt(endDate)) return false;
-
-  const startMins = getMinutesSinceMidnight(startDate, HUB_TIMEZONE);
-  const endMins = getMinutesSinceMidnight(endDate, HUB_TIMEZONE);
-  const openMins = startHour * 60;
-  const closeMins = endHour * 60;
-  if (endMins <= startMins) return false;
-  return startMins >= openMins && endMins <= closeMins;
-}
-
-/**
- * @param {string} startTime ISO start time
- * @param {string} endTime ISO end time
- * @return {boolean} True if within 8am-6pm Mon–Fri Vietnam time, same day
- */
-function isWithinBusinessHours(startTime, endTime) {
-  const startDate = new Date(startTime);
-  const endDate = new Date(endTime);
-  if (!isWeekday(startDate)) return false;
-  const fmt = (d) => new Intl.DateTimeFormat("en-CA", {
-    timeZone: HUB_TIMEZONE,
-    year: "numeric", month: "2-digit", day: "2-digit",
-  }).format(d);
-  if (fmt(startDate) !== fmt(endDate)) return false;
-  const startMins = getMinutesSinceMidnight(startDate, HUB_TIMEZONE);
-  const endMins = getMinutesSinceMidnight(endDate, HUB_TIMEZONE);
-  const openMins = BUSINESS_START_HOUR * 60;
-  const closeMins = BUSINESS_END_HOUR * 60;
-  if (endMins <= startMins) return false;
-  return startMins >= openMins && endMins <= closeMins;
-}
-
-/**
  * Counts overlapping active bookings for an amenity/time-slot and derives
- * whether the slot is at capacity. Shared by checkBookingConflicts,
- * checkSlotAvailability, and the desk auto-approval trigger.
+ * whether the slot is at capacity. Shared by checkBookingConflicts and
+ * the desk auto-approval trigger.
  * @param {object} params
  * @param {string} params.amenityId
  * @param {object|null} params.amenity Amenity doc data, or null if missing
@@ -338,36 +225,29 @@ exports.checkBookingConflicts = onCall(
         const amenityRef = db.collection("amenities").doc(amenityId);
         const amenitySnap = await amenityRef.get();
         const amenity = amenitySnap.exists ? amenitySnap.data() : null;
-        const amenityType = amenity && amenity.type ? amenity.type : null;
 
-        // Always enforce available days for every amenity type
-        // (including event-space)
-        if (amenity && !isOnAvailableDay(startTime, amenity)) {
+        // Available days for every amenity type (including event-space);
+        // opening hours only for desk/meeting-room/podcast-room. The desk
+        // auto-approval trigger runs the same check (slotChecks.js).
+        const refusal = amenitySlotRefusal(amenity, startTime, endTime);
+        if (refusal) {
           throw new HttpsError(
               "invalid-argument",
-              "Booking date is outside the amenity's available days.",
+              refusal === "days" ?
+                "Booking date is outside the amenity's available days." :
+                "Booking time is outside the amenity's available hours.",
               SLOT_UNAVAILABLE,
           );
         }
 
-        // Enforce business hours only for desk/meeting-room/podcast-room
-        const amenityNeedsHoursCheck =
-          amenity && AMENITY_TYPES_WITH_BUSINESS_HOURS.includes(amenityType);
-        if (amenityNeedsHoursCheck) {
-          if (!isWithinAmenityHours(startTime, endTime, amenity)) {
-            throw new HttpsError(
-                "invalid-argument",
-                "Booking time is outside the amenity's available hours.",
-                SLOT_UNAVAILABLE,
-            );
-          }
-        }
-
-        const {hasConflicts, conflicts} = await computeBookingAvailability({
+        // Only the verdict leaves the server: the overlapping bookings'
+        // ids and times belong to other members (the calendar's busy ranges
+        // come from getAmenityBookingRanges, without ids).
+        const {hasConflicts} = await computeBookingAvailability({
           amenityId, amenity, startTime, endTime, excludeBookingId,
         });
 
-        return {hasConflicts, conflicts};
+        return {hasConflicts};
       } catch (error) {
         // The day/hours rejections above are answers, not failures: clients
         // skip a slot-unavailable day, so it must not become "internal".
@@ -562,74 +442,6 @@ exports.importEventFromUrl = onCall(async (request) => {
   }
   return draft;
 });
-
-// Check slot availability - no auth (for chatbot, public availability)
-exports.checkSlotAvailability = onCall(
-    async (request) => {
-      const {amenityId, startTime, endTime} = request.data;
-
-      if (!amenityId || !startTime || !endTime) {
-        throw new HttpsError(
-            "invalid-argument",
-            "amenityId, startTime, and endTime are required",
-        );
-      }
-
-      const closure = rangeOverlapsClosure(startTime, endTime);
-      if (closure) {
-        return {
-          available: false,
-          error: `The Hub is closed ${closure.start} to ${closure.end} ` +
-            `(${closure.label}).`,
-        };
-      }
-
-      try {
-        const amenityRef = db.collection("amenities").doc(amenityId);
-        const amenityDoc = await amenityRef.get();
-        const amenity = amenityDoc.exists ? amenityDoc.data() : null;
-
-        if (amenity) {
-          // Always enforce available days for every amenity type
-          if (!isOnAvailableDay(startTime, amenity)) {
-            return {
-              available: false,
-              error: "This amenity is not available on that day.",
-            };
-          }
-
-          if (AMENITY_TYPES_WITH_BUSINESS_HOURS.includes(amenity.type)) {
-            if (!isWithinBusinessHours(startTime, endTime)) {
-              return {
-                available: false,
-                error: "Desks, meeting rooms, and podcast rooms are only " +
-                  "available Mon–Fri, 8 AM–6 PM (Vietnam time).",
-              };
-            }
-          }
-        }
-
-        const {hasConflicts, conflicts} = await computeBookingAvailability({
-          amenityId, amenity, startTime, endTime,
-        });
-
-        return {
-          available: !hasConflicts,
-          conflicts: conflicts.map((c) => ({
-            id: c.id,
-            startTime: c.startTime.toISOString(),
-            endTime: c.endTime.toISOString(),
-          })),
-        };
-      } catch (error) {
-        console.error("Error checking slot availability:", error);
-        throw new HttpsError(
-            "internal",
-            "Error checking availability",
-        );
-      }
-    },
-);
 
 // Statuses that occupy a slot on the booking calendar.
 const OCCUPYING_STATUSES = ["pending", "approved", "checked-in"];
@@ -2300,15 +2112,21 @@ async function cancelIfOverMonthlyHours(booking, bookingId, snap) {
   // The member's bookings in the month(s) this one touches. Same shape as
   // the member bookings page query (memberId ==, startTime range, newest
   // first), so it is served by the existing memberId+startTime DESC index.
-  const {from, to} = monthWindow(booking.startTime, booking.endTime);
-  const [memberDoc, memberBookings, amenities] = await Promise.all([
+  // A range filter matches one value type only, so bookings from before
+  // times were stored as timestamps (ISO strings) are read separately.
+  const window = monthWindow(booking.startTime, booking.endTime);
+  const legacy = legacyStringWindow(window);
+  const inWindow = (from, to) => db.collection("bookings")
+      .where("memberId", "==", booking.memberId)
+      .where("startTime", ">=", from)
+      .where("startTime", "<", to)
+      .orderBy("startTime", "desc")
+      .get();
+  const [memberDoc, timed, stringTimed, amenities] = await Promise.all([
     db.collection("members").doc(booking.memberId).get(),
-    db.collection("bookings")
-        .where("memberId", "==", booking.memberId)
-        .where("startTime", ">=", Timestamp.fromMillis(from))
-        .where("startTime", "<", Timestamp.fromMillis(to))
-        .orderBy("startTime", "desc")
-        .get(),
+    inWindow(Timestamp.fromMillis(window.from),
+        Timestamp.fromMillis(window.to)),
+    inWindow(legacy.from, legacy.to),
     db.collection("amenities").get(),
   ]);
   if (memberDoc.exists && memberDoc.get("membershipType") === "admin") {
@@ -2316,7 +2134,7 @@ async function cancelIfOverMonthlyHours(booking, bookingId, snap) {
   }
   const over = monthOverLimit(
       {id: bookingId, createMs: snap.createTime.toMillis(), ...booking},
-      memberBookings.docs.map((d) => ({
+      [...timed.docs, ...stringTimed.docs].map((d) => ({
         id: d.id, createMs: d.createTime.toMillis(), ...d.data(),
       })),
       new Map(amenities.docs.map((d) => [d.id, d.data()])),
@@ -2363,9 +2181,61 @@ function isAutoApprovable(booking, amenity) {
   return !isDeskPlan(booking.planType);
 }
 
-// Auto-approve desk bookings (excluding Fixed Desk plans) when the desk
-// still has capacity for that time slot; otherwise leave pending for
-// manual admin review.
+/**
+ * Approves a pending desk booking if the desk still has a free seat. The
+ * count and the approval are one transaction, so bookings made at the same
+ * moment cannot each take the last seat. A failed transaction is reported as
+ * "full": the booking then goes to an admin instead of being stranded.
+ * @param {Object} snap Booking document snapshot
+ * @param {Object} amenity Amenity document data
+ * @param {{start: Date, end: Date}} interval The booking's time range
+ * @return {Promise<string>} "approved", "full", or "skipped" when the booking
+ *   is no longer pending
+ */
+async function approveDeskIfFree(snap, amenity, interval) {
+  try {
+    return await approvePendingIfFree(db, snap.ref, async (tx) => {
+      const {hasConflicts} = await computeBookingAvailability({
+        amenityId: snap.get("amenityId"),
+        amenity,
+        startTime: interval.start.toISOString(),
+        endTime: interval.end.toISOString(),
+        excludeBookingId: snap.id,
+        readQuery: (query) => tx.get(query),
+      });
+      return !hasConflicts;
+    });
+  } catch (error) {
+    console.error("Desk auto-approval transaction failed:", error);
+    return "full";
+  }
+}
+
+/**
+ * Decides a new pending booking that may be auto-approved.
+ * @param {Object} snap Booking document snapshot
+ * @param {Object} amenity Amenity document data
+ * @param {{start: Date, end: Date}} interval The booking's time range
+ * @return {Promise<boolean>} Whether an admin still has to review it
+ */
+async function autoApproveNeedsReview(snap, amenity, interval) {
+  const booking = snap.data();
+  if (await enforceMonthlyHours(booking, snap.id, snap)) return false;
+  // Members write bookings straight to Firestore, so the booking page's
+  // checkBookingConflicts call cannot be assumed: a slot the Hub or the desk
+  // does not take is never approved here.
+  const refusal = slotRefusal(amenity,
+      interval.start.toISOString(), interval.end.toISOString());
+  if (refusal) {
+    console.warn(`Desk booking ${snap.id} left for review: ${refusal}`);
+    return true;
+  }
+  return await approveDeskIfFree(snap, amenity, interval) === "full";
+}
+
+// Auto-approve desk bookings (excluding Fixed Desk plans) when the Hub and
+// the desk take that time slot and the desk still has capacity for it;
+// otherwise leave pending for manual admin review.
 exports.autoApproveDeskBooking = onDocumentCreated(
     "bookings/{bookingId}",
     async (event) => {
@@ -2387,31 +2257,12 @@ exports.autoApproveDeskBooking = onDocumentCreated(
             .doc(booking.amenityId).get();
         const amenity = amenityDoc.exists ? amenityDoc.data() : null;
 
-        if (isAutoApprovable(booking, amenity) &&
-            await enforceMonthlyHours(booking, bookingId, snap)) {
-          return null;
-        }
-
-        const interval = bookingInterval(booking);
-        if (interval && isAutoApprovable(booking, amenity)) {
-          const {hasConflicts} = await computeBookingAvailability({
-            amenityId: booking.amenityId,
-            amenity,
-            startTime: interval.start.toISOString(),
-            endTime: interval.end.toISOString(),
-            excludeBookingId: bookingId,
-          });
-
-          if (!hasConflicts) {
-            await updatePendingBooking(db, snap.ref, {
-              status: "approved",
-              updatedAt: new Date().toISOString(),
-            });
-            return null;
-          }
-        }
-
-        await notifyPendingBookingReview(booking, bookingId);
+        // A booking whose times cannot be read, or that ends before it
+        // starts, is never judged automatically.
+        const interval = usableInterval(booking);
+        const needsReview = !interval || !isAutoApprovable(booking, amenity) ||
+          await autoApproveNeedsReview(snap, amenity, interval);
+        if (needsReview) await notifyPendingBookingReview(booking, bookingId);
         return null;
       } catch (error) {
         console.error("Error auto-approving desk booking:", error);

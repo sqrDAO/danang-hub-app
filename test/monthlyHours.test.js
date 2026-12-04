@@ -92,8 +92,50 @@ test('of two bookings written together, only the later one is judged against the
   assert.deepEqual(server.monthOverLimit(second, all, amenityMap), { month: '2030-06', hoursLeft: 4 })
 })
 
-test('the server reads only the month a booking touches, plus a day before', () => {
+test('the server reads the months a booking touches, plus 31 days before', () => {
   const { from, to } = server.monthWindow(at('2030-06-10', 9), at('2030-06-10', 18))
-  assert.equal(new Date(from).toISOString(), '2030-05-30T17:00:00.000Z')
+  assert.equal(new Date(from).toISOString(), '2030-04-30T17:00:00.000Z')
   assert.equal(new Date(to).toISOString(), '2030-06-30T17:00:00.000Z')
+})
+
+// What the limit query selects: startTime inside the window.
+const inWindow = (b, judged) => {
+  const { from, to } = server.monthWindow(judged.startTime, judged.endTime)
+  return b.startTime.getTime() >= from && b.startTime.getTime() < to
+}
+
+test('a booking that starts before the month and runs into it is read and counted', () => {
+  const judged = booking('2030-06-10', 9, 15, { status: 'pending', createMs: 100 })
+  // The longest a member can write: 24 hours, ending 23 hours into June.
+  const overnight = booking('2030-05-31', 23, 0, { endTime: at('2030-06-01', 23), createMs: 1 })
+  // An admin-written stay with no 24-hour cap: 20 May to 2 June 12:00.
+  const stay = booking('2030-05-20', 9, 0, { endTime: at('2030-06-02', 12), createMs: 2 })
+  const others = [overnight, stay]
+  assert.deepEqual(others.map(b => inWindow(b, judged)), [true, true])
+  assert.equal(server.usageByMonth(others, amenityMap).get('2030-06'), 23 + 36)
+  assert.equal(client.usageByMonth(others, amenityList).get('2030-06'), 23 + 36)
+  // 59h already in June: a 6h booking is over, with nothing left.
+  assert.deepEqual(server.monthOverLimit(judged, [...others, judged], amenityMap), { month: '2030-06', hoursLeft: 0 })
+  // A 24h booking ending exactly as the month starts has no hours in it.
+  const before = booking('2030-05-31', 0, 0, { endTime: at('2030-06-01', 0) })
+  assert.equal(server.usageByMonth([before], amenityMap).get('2030-06'), undefined)
+})
+
+test('bookings with ISO-string times are read by their own window and counted', () => {
+  const judged = booking('2030-06-10', 9, 15, { status: 'pending', createMs: 100 })
+  const window = server.monthWindow(judged.startTime, judged.endTime)
+  const legacy = server.legacyStringWindow(window)
+  assert.deepEqual(legacy, { from: '2030-04-29T17:00:00.000Z', to: '2030-07-01T17:00:00.000Z' })
+  // The same instants in UTC and with a hub offset both fall inside it as text.
+  const strings = ['2030-06-03', '2030-06-04', '2030-06-05', '2030-06-06'].flatMap((d, i) => [
+    booking(d, 9, 14, { startTime: at(d, 9).toISOString(), endTime: at(d, 14).toISOString(), createMs: i }),
+    booking(d, 14, 18, { startTime: `${d}T14:00:00+07:00`, endTime: `${d}T18:00:00+07:00`, createMs: i })
+  ])
+  for (const b of strings) assert.ok(b.startTime >= legacy.from && b.startTime < legacy.to)
+  for (const edge of ['2030-06-01T00:00:00+07:00', '2030-06-30T23:00:00+07:00', '2030-05-31T17:00:00.000Z']) {
+    assert.ok(edge >= legacy.from && edge < legacy.to)
+  }
+  assert.equal(server.usageByMonth(strings, amenityMap).get('2030-06'), 36)
+  assert.equal(client.usageByMonth(strings, amenityList).get('2030-06'), 36)
+  assert.deepEqual(server.monthOverLimit(judged, [...strings, judged], amenityMap), { month: '2030-06', hoursLeft: 4 })
 })

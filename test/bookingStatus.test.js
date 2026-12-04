@@ -20,3 +20,25 @@ test('a pending desk booking can still be auto-approved', async () => {
   await status.updatePendingBooking(db, db.collection('bookings').doc('desk'), { status: 'approved' })
   assert.equal(data.get('bookings/desk').status, 'approved')
 })
+
+test('a desk booking is approved only while it is pending and the desk has room', async () => {
+  const { db, data } = makeStore({ 'bookings/free': { status: 'pending' }, 'bookings/full': { status: 'pending' }, 'bookings/gone': { status: 'cancelled' } })
+  const ref = id => db.collection('bookings').doc(id)
+  assert.equal(await status.approvePendingIfFree(db, ref('free'), async () => true), 'approved')
+  assert.equal(data.get('bookings/free').status, 'approved')
+  assert.equal(await status.approvePendingIfFree(db, ref('full'), async () => false), 'full')
+  assert.equal(data.get('bookings/full').status, 'pending')
+  let asked = false
+  assert.equal(await status.approvePendingIfFree(db, ref('gone'), async () => { asked = true; return true }), 'skipped')
+  assert.equal(await status.approvePendingIfFree(db, ref('missing'), async () => true), 'skipped')
+  assert.deepEqual([asked, data.get('bookings/gone').status, data.has('bookings/missing')], [false, 'cancelled', false])
+})
+
+test('two bookings racing for the last seat are not both approved', async () => {
+  const { db, data } = makeStore({ 'bookings/a': { status: 'pending' }, 'bookings/b': { status: 'pending' } })
+  // One seat: free while no booking is approved. Read through the transaction.
+  const oneSeat = async tx => (await tx.get(db.collection('bookings').where('status', '==', 'approved'))).size === 0
+  const outcomes = await Promise.all(['a', 'b'].map(id => status.approvePendingIfFree(db, db.collection('bookings').doc(id), oneSeat)))
+  assert.deepEqual(outcomes.toSorted(), ['approved', 'full'])
+  assert.equal(['a', 'b'].filter(id => data.get(`bookings/${id}`).status === 'approved').length, 1)
+})

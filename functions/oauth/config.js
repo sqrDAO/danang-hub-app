@@ -33,15 +33,27 @@ const LIFETIME = {
   usedClient: 30 * DAY,
 };
 const LIMITS = {
+  // Hosted DCR (Claude and ChatGPT callbacks), all IPs together. Both now
+  // arrive by CIMD (./cimd.js), so this is the rollback and older-client
+  // path.
   hostedPerHour: 500,
+  // Hosted DCR per client IP, and per IPv6 /48, per hour (GHSA-g3jf-h3ch-vxjm
+  // item 6). Claude and ChatGPT register from a few shared egress IPs and
+  // make a new client per fresh connection, so this is far above the
+  // loopback allowance: 100 an hour is a full Hub event connecting through
+  // one egress address. It is also a fifth of hostedPerHour, so filling the
+  // global bucket takes five addresses, and 24 x 100 = 2,400 a day stays
+  // under unusedClients: one address can never reach the hosted ceiling.
+  hostedPerIpHour: 100,
   // Loopback DCR (MCP Inspector, Cursor, VS Code; Claude Code uses CIMD)
   // per client IP per hour. The Hub's members share one NAT address, so
   // this allows a workshop room, not just one person.
   loopbackPerIpHour: 30,
   // All loopback registrations together, whatever IP they claim (#327): at
-  // most 2,400 a day, so loopback alone can never fill unusedClients. The
-  // tradeoff: 100 registrations from rotated IPs lock loopback clients out
-  // for the rest of the hour (logged at 50%), not everyone for up to a day.
+  // most 2,400 a day, below unusedLoopbackClients, so loopback registration
+  // never returns 503 on its own. The tradeoff: 100 registrations from
+  // rotated IPs lock loopback clients out for the rest of the hour (logged
+  // at 50%), not everyone for up to a day.
   loopbackPerHour: 100,
   // Stored /oauth/authorize requests (#327). Per browser (IP + the
   // __session binding cookie, when the browser already has one): one
@@ -55,7 +67,13 @@ const LIMITS = {
   authorizePerBrowserHour: 30,
   authorizePerIpHour: 500,
   authorizePerHour: 20000,
+  // Never-used clients registered in the last 24 h, counted separately for
+  // hosted and loopback registrations so that filling one ceiling never
+  // returns 503 for the other. Hosted: 10 hours of hostedPerHour, which
+  // takes at least five addresses (see hostedPerIpHour). Loopback: just
+  // above the 2,400 a day that loopbackPerHour lets through.
   unusedClients: 5000,
+  unusedLoopbackClients: 2500,
   clientName: 64,
   redirectUris: 5,
   redirectUriLength: 256,

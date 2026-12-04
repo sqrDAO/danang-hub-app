@@ -50,7 +50,6 @@ not mean a change is verified. Check behavior against the dev server or the emul
 
 Every function lives in a single file; `README.md` holds the authoritative table.
 - `checkBookingConflicts` — callable, authenticated
-- `checkSlotAvailability` — callable, public (public slot availability check)
 - `generateWalletNonce` / `verifyWalletSignature` — callables, public (wallet sign-in)
 - `autoApproveDeskBooking` — Firestore `onCreate` on bookings
 - `notifyBookingApproval` — Firestore `onUpdate` on bookings
