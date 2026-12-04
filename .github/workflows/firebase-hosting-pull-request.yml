@@ -11,7 +11,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node and dependencies
         uses: ./.github/actions/setup-deps
@@ -37,13 +37,13 @@ jobs:
       pull-requests: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node and dependencies
         uses: ./.github/actions/setup-deps
         with:
           # The hosting deploy action runs firebase-tools through npx.
-          npx-cache: firebase-hosting-preview
+          npx-cache: preview-firebase-tools@15.25.1
 
       - name: Build
         run: npm run build
@@ -55,13 +55,15 @@ jobs:
           VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
           VITE_FIREBASE_VAPID_KEY: ${{ secrets.VITE_FIREBASE_VAPID_KEY }}
-          VITE_GEMINI_API_KEY: ${{ secrets.VITE_GEMINI_API_KEY }}
 
       - name: Deploy preview to Firebase Hosting
-        uses: FirebaseExtended/action-hosting-deploy@v0
+        uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a # v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DANANG_HUB_APP }}
+          # Hosting-only account: this job runs code from the pull request
+          # branch, so it never gets the production deploy key.
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PREVIEW }}
           projectId: danang-hub-app
+          firebaseToolsVersion: 15.25.1
           # Backstop for firebase-hosting-pr-cleanup.yml (default is 7d).
           expires: 3d
