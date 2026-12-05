@@ -86,6 +86,28 @@ export function registerMobileWalletAdapter() {
   return mwaRegistration
 }
 
+// The Solana wallet last used to connect, so sign-out can reach its state.
+let solanaWalletInUse = null
+
+/**
+ * Android only: forgets the Mobile Wallet Adapter's cached wallet account
+ * (#352). The library keeps it in localStorage and inside its wallet object and
+ * reuses it on the next connect() without asking the wallet, so after a
+ * sign-out the next person would start from the previous person's account.
+ * Disconnecting the wallet used in this page load resets both; clearing the
+ * cache covers a reload between sign-in and sign-out. Other Solana wallets
+ * are left connected.
+ */
+export async function clearMobileWalletAuthorization() {
+  if (!/android/i.test(navigator.userAgent)) return
+  const { SolanaMobileWalletAdapterWalletName, createDefaultAuthorizationCache } =
+    await import('@solana-mobile/wallet-standard-mobile')
+  if (solanaWalletInUse?.name === SolanaMobileWalletAdapterWalletName) {
+    await solanaWalletInUse.features['standard:disconnect'].disconnect()
+  }
+  await createDefaultAuthorizationCache().clear()
+}
+
 /**
  * Discovers all installed Solana wallets using the Wallet Standard,
  * with a fallback to the legacy window.solana provider.
@@ -139,6 +161,7 @@ const connectSolanaWallet = async (walletEntry) => {
     }
   }
   const wallet = walletEntry._wallet
+  solanaWalletInUse = wallet
   const { accounts } = await wallet.features['standard:connect'].connect()
   if (!accounts || accounts.length === 0) {
     throw new Error('No accounts returned from wallet connect')

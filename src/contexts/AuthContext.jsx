@@ -13,6 +13,7 @@ import { setAuthEmailLanguage } from '../services/emailVerification'
 import { memberEmailWrite, syncMemberEmail } from '../services/members'
 import i18n from '../i18n'
 import {
+  clearMobileWalletAuthorization,
   signInWithEVMWallet as walletAuthSignInWithEVMWallet,
   signInWithSolanaWallet as walletAuthSignInWithSolanaWallet,
 } from '../services/walletAuth'
@@ -169,6 +170,13 @@ export const AuthProvider = ({ children }) => {
       }
       await signOut(auth)
       setUserProfile(null)
+      // After signOut so a slow chunk never delays signing out. Best effort:
+      // the next Android wallet sign-in then asks the wallet again (#352).
+      try {
+        await clearMobileWalletAuthorization()
+      } catch (error) {
+        console.warn('Unable to clear the mobile wallet authorization during logout:', error)
+      }
     } catch (error) {
       console.error('Error signing out:', error)
       throw error
