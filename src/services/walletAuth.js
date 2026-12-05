@@ -1,6 +1,7 @@
 import { httpsCallable } from 'firebase/functions'
 import { signInWithCustomToken } from 'firebase/auth'
 import { auth, functions } from './firebase'
+import { collectSolanaWallets } from '../utils/walletStandard'
 
 const generateWalletNonce = httpsCallable(functions, 'generateWalletNonce')
 const verifyWalletSignature = httpsCallable(functions, 'verifyWalletSignature')
@@ -93,39 +94,19 @@ export function registerMobileWalletAdapter() {
  */
 export async function discoverSolanaWallets() {
   await registerMobileWalletAdapter()
-  return new Promise((resolve) => {
-    const wallets = []
+  const wallets = await collectSolanaWallets(window)
 
-    const register = (wallet) => {
-      if (
-        wallet?.chains?.some((c) => c.startsWith('solana:')) &&
-        wallet?.features?.['standard:connect'] &&
-        wallet?.features?.['solana:signMessage']
-      ) {
-        wallets.push({ name: wallet.name, icon: wallet.icon, _wallet: wallet })
-      }
-    }
+  // Fallback for legacy window.solana (older Phantom versions, etc.)
+  if (wallets.length === 0 && window.solana) {
+    wallets.push({
+      name: window.solana.isPhantom ? 'Phantom' : 'Solana Wallet',
+      icon: null,
+      _legacy: true,
+      _provider: window.solana,
+    })
+  }
 
-    const handleRegister = (event) => register(event.detail)
-    window.addEventListener('wallet-standard:register-wallet', handleRegister)
-    window.dispatchEvent(new CustomEvent('wallet-standard:app-ready', { detail: { register } }))
-
-    setTimeout(() => {
-      window.removeEventListener('wallet-standard:register-wallet', handleRegister)
-
-      // Fallback for legacy window.solana (older Phantom versions, etc.)
-      if (wallets.length === 0 && window.solana) {
-        wallets.push({
-          name: window.solana.isPhantom ? 'Phantom' : 'Solana Wallet',
-          icon: null,
-          _legacy: true,
-          _provider: window.solana,
-        })
-      }
-
-      resolve(wallets)
-    }, 100)
-  })
+  return wallets
 }
 
 // Connects and returns the address plus a signMessage bound to that account.
