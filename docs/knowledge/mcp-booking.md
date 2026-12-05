@@ -344,8 +344,11 @@ string in step with this section when tool behavior changes.
 
 ## Limits and storage
 
-- 60 HTTP POST requests per token (or per sign-in grant) per minute, including initialization/discovery;
-  HTTP 429 includes `Retry-After: 60`. Counter reservations are transactional.
+- 60 HTTP POST requests per token (or per sign-in grant) per minute, including initialization/discovery,
+  and 60 per member per minute across all their tokens and grants (#361, counted on
+  `mcpMemberQuotas/{uid}` in the same transaction); HTTP 429 includes `Retry-After: 60`.
+  Counter reservations are transactional, and a refused request writes neither counter.
+- One JSON-RPC message per request: an array (batch) body gets 400 before authentication.
 - Per member, across all their tokens and sign-in grants (#301, `functions/mcpQuota.js`):
   at most 5 pending, not-yet-ended non-desk bookings made through MCP (desks are left
   to the 40-hour monthly limit), and at most 20 MCP creates per Hub day
@@ -354,7 +357,7 @@ string in step with this section when tool behavior changes.
   The open-pending count reads only bookings that haven't ended (composite index on
   `memberId, source, status, endTime` in `firestore.indexes.json`, deployed by an
   owner, not CI) and fails closed above 100. The daily counter lives in
-  `mcpMemberQuotas/{uid}`. Portal bookings are not limited.
+  `mcpMemberQuotas/{uid}`, next to the per-minute request counter. Portal bookings are not limited.
 - 16 KiB request limit; no server-side sessions or GET event stream (405).
 - Unexpected Origin headers get 403; desktop/server clients normally omit Origin.
   The three production Hub origins are explicitly allowed. No permissive CORS.

@@ -1052,8 +1052,21 @@ test('dha_ requests are limited to 60 per minute per grant; lastUsedAt is writte
   assert.equal(typeof grant.lastUsedAt, 'number')
   await assert.rejects(service.authenticate('Bearer ' + access, { hosted: true }), (e) => e.code === 'resource-exhausted')
   store.data.set(grantPath, { ...grant, lastUsedAt: 1, window: grant.window - 1 })
+  store.data.delete(`mcpMemberQuotas/${uid}`)
   await service.authenticate('Bearer ' + access, { hosted: true })
   assert.notEqual(store.data.get(grantPath).lastUsedAt, 1, 'a new window records lastUsedAt')
+})
+
+test('the 60/min limit is per member: a second grant shares the first one\'s minute', async () => {
+  const store = memberStore()
+  const first = await connected(store)
+  const second = await connected(store, Date.now() + 1000)
+  const service = createTokenService(store.db, auth)
+  for (let i = 0; i < 60; i++) await service.authenticate('Bearer ' + first.access, { hosted: true })
+  const before = store.data.get(`oauthGrants/${second.grantId}`)
+  await assert.rejects(service.authenticate('Bearer ' + second.access, { hosted: true }), (e) => e.code === 'resource-exhausted')
+  assert.deepEqual(store.data.get(`oauthGrants/${second.grantId}`), before, 'a refused request writes no grant counter')
+  assert.equal(store.data.get(`mcpMemberQuotas/${uid}`).count, 60)
 })
 
 test('Connected apps: listGrants shows the member\'s live grants only; revokeGrant disconnects', async () => {

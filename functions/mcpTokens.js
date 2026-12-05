@@ -55,6 +55,16 @@ const reserveGrantRequest = (grant, now) => {
     {...reserved, lastUsedAt: now};
 };
 
+// 60 requests per minute per member across all of their credentials (#361),
+// on the same mcpMemberQuotas/{uid} doc as the daily booking counter. Reads
+// inside the caller's transaction and returns the write to apply.
+const reserveMemberRequest = async (tx, db, uid, now) => {
+  const ref = db.collection("mcpMemberQuotas").doc(uid);
+  const quota = (await tx.get(ref)).data() || {};
+  const reserved = reserveWindow(quota, now);
+  return () => tx.set(ref, {...quota, ...reserved});
+};
+
 const grantSummary = (doc) => {
   const grant = doc.data();
   return {id: doc.id, clientName: grant.clientName || "",
@@ -145,7 +155,7 @@ const createTokenService = (db, auth) => {
   };
   // dha_ access tokens: issued by the OAuth server, accepted only through
   // Hosting on the canonical origin (`hosted`), audience-checked, 60/min per
-  // grant. The requireUser gate is the same as for dhm_ tokens.
+  // grant and per member. The requireUser gate is the same as for dhm_ tokens.
   const authenticateAccess = async (value) => {
     const {validateAccessToken} = require("./oauth/token");
     const result = await validateAccessToken(db, value);
@@ -153,8 +163,13 @@ const createTokenService = (db, auth) => {
     await requireUser(result.uid);
     const ref = db.collection("oauthGrants").doc(result.grantId);
     await db.runTransaction(async (tx) => {
+      const now = Date.now();
       const grant = (await tx.get(ref)).data();
-      tx.update(ref, reserveGrantRequest(grant, Date.now()));
+      const update = reserveGrantRequest(grant, now);
+      const reserveMember =
+        await reserveMemberRequest(tx, db, result.uid, now);
+      tx.update(ref, update);
+      reserveMember();
     });
     // mcpBookings re-checks the grant in each booking transaction.
     return {uid: result.uid, grantId: result.grantId};
@@ -179,8 +194,12 @@ const createTokenService = (db, auth) => {
     }
     await requireUser(token.uid);
     await db.runTransaction(async (tx) => {
+      const now = Date.now();
       const current = (await tx.get(ref)).data();
-      tx.update(ref, reserveRequest(current, Date.now()));
+      const update = reserveRequest(current, now);
+      const reserveMember = await reserveMemberRequest(tx, db, token.uid, now);
+      tx.update(ref, update);
+      reserveMember();
     });
     return {uid: token.uid, hash};
   };
