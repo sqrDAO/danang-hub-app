@@ -499,3 +499,9 @@ To release, bump the version in a PR: `npm version minor --no-git-tag-version` f
 
 **Email not sending** — Confirm `EMAIL_PASS` is set via `firebase functions:secrets:set EMAIL_PASS` and the non-secret config is in `functions/.env.<project-id>`.
 
+
+---
+
+## License
+
+Proprietary. © 2026 sqrDAO. All rights reserved. The source is visible on GitHub, but no license is granted to use, copy, modify, or distribute it without written permission from sqrDAO. See [LICENSE](./LICENSE).
