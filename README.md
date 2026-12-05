@@ -327,14 +327,21 @@ Picking a partner's desk reserves it for that partner: it is hidden from other m
 | `sendEventReminders` | Scheduled (hourly) | Reminds every member about approved events ~24h out (in-app + push), with copy per attendee/waitlisted/other |
 | `autoPromoteWaitlist` | Firestore trigger (onUpdate) | Promotes members from waitlist when spots open |
 
-**IAM note for wallet sign-in** — `createCustomToken` requires the `serviceAccountTokenCreator` role:
+**IAM note for wallet sign-in** — `verifyWalletSignature` signs its custom token through the IAM `signBlob` API as the functions' runtime service account, so that account needs Service Account Token Creator **on itself**. Without it wallet sign-in fails with client `INTERNAL` and the log shows `Permission 'iam.serviceAccounts.signBlob' denied` (`auth/insufficient-permission`). Redo this whenever the functions' service account changes:
 
 ```bash
-gcloud projects add-iam-policy-binding YOUR_PROJECT_ID \
-  --member="serviceAccount:YOUR_PROJECT_ID@appspot.gserviceaccount.com" \
+# 1. Find the runtime service account (or Cloud Run → verifywalletsignature → Security)
+SA=$(gcloud functions describe verifyWalletSignature --region us-central1 \
+  --project YOUR_PROJECT_ID --format='value(serviceConfig.serviceAccountEmail)')
+
+# 2. Grant Token Creator on that account only
+gcloud iam service-accounts add-iam-policy-binding "$SA" \
+  --member="serviceAccount:$SA" \
   --role="roles/iam.serviceAccountTokenCreator" \
-  --condition=None
+  --project YOUR_PROJECT_ID
 ```
+
+Don't grant it at project level: that lets the account sign as every service account in the project. No redeploy is needed; the grant applies within about a minute. Verify with a wallet sign-in on `/login`, then `firebase functions:log --only verifyWalletSignature` shows no new `signBlob` error.
 
 ---
 
@@ -491,7 +498,7 @@ To release, bump the version in a PR: `npm version minor --no-git-tag-version` f
 
 **"auth/unauthorized-domain"** — Add your domain in Firebase Console → Authentication → Settings → Authorized domains.
 
-**Wallet sign-in 500 error** — Add the `serviceAccountTokenCreator` IAM role (see Cloud Functions section above).
+**Wallet sign-in 500 error** — Grant the runtime service account Token Creator on itself (see the IAM note in the Cloud Functions section above).
 
 **No wallets detected on EVM click** — Ensure a browser extension wallet is installed and active. EIP-6963 requires the extension to be enabled in the current browser profile.
 
