@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Timestamp } from 'firebase/firestore'
-import { compareMembersCreatedAt } from '../src/utils/memberSort.js'
+import { compareMembersCreatedAt, memberCreatedAtDate } from '../src/utils/memberSort.js'
+import { formatDateDDMMYYYY } from '../src/utils/timezone.js'
 
 test('mixed ISO strings and Firestore timestamps sort newest first without changing documents', () => {
   const timestamp = Timestamp.fromDate(new Date('2026-11-20T12:00:00Z'))
@@ -60,5 +61,36 @@ test('offset-free date-times read as UTC whatever the viewer timezone', () => {
   } finally {
     if (savedTz === undefined) delete process.env.TZ
     else process.env.TZ = savedTz
+  }
+})
+
+test('memberCreatedAtDate shows the same hub date whatever the viewer timezone', () => {
+  const savedTz = process.env.TZ
+  try {
+    for (const tz of ['Asia/Ho_Chi_Minh', 'America/Bogota']) {
+      process.env.TZ = tz
+      const shown = (createdAt) => formatDateDDMMYYYY(memberCreatedAtDate(createdAt))
+      assert.equal(shown('2026-11-20T12:00:00'), '20/11/2026', tz)
+      assert.equal(shown('2026-11-20T20:00:00'), '21/11/2026', tz)
+      assert.equal(shown('2026-11-20T20:00'), '21/11/2026', tz)
+      assert.equal(shown('2026-11-20'), '20/11/2026', tz)
+    }
+  } finally {
+    if (savedTz === undefined) delete process.env.TZ
+    else process.env.TZ = savedTz
+  }
+})
+
+test('memberCreatedAtDate returns the instant the sort compares', () => {
+  const instant = new Date('2026-11-20T12:00:00Z').getTime()
+  const timestamp = Timestamp.fromDate(new Date(instant))
+  const sameInstant = ['2026-11-20T12:00:00', '2026-11-20T12:00:00Z', '2026-11-20T19:00:00+07:00', timestamp, new Date(instant), instant]
+  for (const createdAt of sameInstant) assert.equal(memberCreatedAtDate(createdAt).getTime(), instant, String(createdAt))
+  assert.equal(memberCreatedAtDate('2026-11-20T12:00:00.123456789').getTime(), instant + 123)
+})
+
+test('memberCreatedAtDate is null for missing or unparseable values', () => {
+  for (const createdAt of [undefined, null, '', 'invalid', '2026-02-30', {}, new Date(NaN)]) {
+    assert.equal(memberCreatedAtDate(createdAt), null, String(createdAt))
   }
 })

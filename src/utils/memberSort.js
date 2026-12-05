@@ -29,6 +29,12 @@ const creationTime = (value) => {
   return Number.isFinite(millis) ? BigInt(millis) * 1000000n : -Infinity
 }
 
+// The instant the sort reads, as a Date for display (null when unknown).
+export const memberCreatedAtDate = (value) => {
+  const time = creationTime(value)
+  return time === -Infinity ? null : new Date(Number(time / 1000000n))
+}
+
 export const compareMembersCreatedAt = (a, b) => {
   const first = creationTime(a.createdAt)
   const second = creationTime(b.createdAt)

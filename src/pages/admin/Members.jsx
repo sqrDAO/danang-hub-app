@@ -13,6 +13,7 @@ import { isPendingFor } from '../../utils/mutationTarget'
 import { showToast } from '../../utils/toast'
 import './Members.css'
 import { formatDateDDMMYYYY } from '../../utils/timezone'
+import { memberCreatedAtDate } from '../../utils/memberSort'
 import '../member/Profile.css'
 import { formatPhone } from '../../utils/phone'
 import { genderLabelKey } from '../../utils/profileFields'
@@ -20,9 +21,7 @@ import { genderLabelKey } from '../../utils/profileFields'
 const walletChainLabel = (address) =>
   address?.startsWith('0x') ? 'auth.ethereumWallet' : 'auth.solanaWallet'
 
-const formatMemberSince = (createdAt, t) => {
-  if (!createdAt) return null
-  const date = new Date(createdAt)
+const formatMemberSince = (date, t) => {
   const now = new Date()
   const months = Math.floor((now - date) / (1000 * 60 * 60 * 24 * 30))
   if (months < 1) return t('profile.memberSinceRelative.lessThanMonth')
@@ -30,6 +29,16 @@ const formatMemberSince = (createdAt, t) => {
   if (months < 12) return t('profile.memberSinceRelative.months', { count: months })
   const years = Math.floor(months / 12)
   return years === 1 ? t('profile.memberSinceRelative.oneYear') : t('profile.memberSinceRelative.years', { count: years })
+}
+
+const formatCreatedDate = (createdAt, t) => {
+  const date = memberCreatedAtDate(createdAt)
+  return date ? formatDateDDMMYYYY(date) : t('common.na')
+}
+
+const formatMemberSinceDetail = (createdAt, t) => {
+  const date = memberCreatedAtDate(createdAt)
+  return date ? `${formatDateDDMMYYYY(date)} (${formatMemberSince(date, t)})` : t('common.na')
 }
 
 const profileModalTitle = (member, t) =>
@@ -227,9 +236,7 @@ const MemberActivitySection = ({ member, stats, statsLoading, t }) => (
     <div className="profile-detail-item">
       <span className="detail-label">{t('profile.memberSince')}</span>
       <span className="detail-value">
-        {member.createdAt
-          ? `${formatDateDDMMYYYY(member.createdAt)} (${formatMemberSince(member.createdAt, t)})`
-          : t('common.na')}
+        {formatMemberSinceDetail(member.createdAt, t)}
       </span>
     </div>
   </section>
@@ -435,7 +442,7 @@ const AdminMembers = () => {
                     </span>
                     <PartnerBadge member={member} partners={partners} />
                   </td>
-                  <td>{member.createdAt ? formatDateDDMMYYYY(member.createdAt) : t('common.na')}</td>
+                  <td>{formatCreatedDate(member.createdAt, t)}</td>
                   <td>
                     <div className="action-buttons">
                       <button
@@ -492,7 +499,7 @@ const AdminMembers = () => {
                 <div className="member-card-mobile-field">
                   <div className="member-card-mobile-label">{t('adminMembers.created')}</div>
                   <div className="member-card-mobile-value">
-                    {member.createdAt ? formatDateDDMMYYYY(member.createdAt) : t('common.na')}
+                    {formatCreatedDate(member.createdAt, t)}
                   </div>
                 </div>
                 <div className="member-card-mobile-actions">
