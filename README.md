@@ -111,7 +111,6 @@ Live app: **https://app.danangblockchainhub.com**
 | Email | Nodemailer via Lark SMTP; password in Firebase Secret Manager |
 | Wallet Auth | ethers v6 (EVM), tweetnacl + bs58 (Solana) |
 | Styling | Custom CSS with CSS variables, glassmorphism |
-| Date utils | date-fns |
 | Build | Vite |
 
 ---
