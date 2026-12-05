@@ -38,7 +38,8 @@ const instructions = "Da Nang Blockchain Hub booking for the member who " +
   "a tool: when the member wants to register, give them the event's " +
   "registerUrl (its own page for signUp event-page; for signUp hub, " +
   "opening it registers them at once, so never share it just as a " +
-  "details link). Limit: 60 requests per minute; on a " +
+  "details link). Limit: 60 requests per minute per member, across " +
+  "all their tokens and apps; one JSON-RPC message per request. On a " +
   "rate-limit error wait a minute instead of retrying. Through this " +
   `server a member can hold at most ${MCP_OPEN_PENDING_LIMIT} pending ` +
   `non-desk bookings and make at most ${MCP_DAILY_CREATE_LIMIT} bookings ` +
@@ -149,6 +150,11 @@ const createHttpHandler = (authenticate, handlers, origins, log = logger) =>
     if ((req.rawBody && req.rawBody.length > 16384) ||
       JSON.stringify(req.body || {}).length > 16384) {
       res.status(413).end();
+      return;
+    }
+    // JSON-RPC batches would fit many tool calls in one counted request.
+    if (Array.isArray(req.body)) {
+      res.status(400).json({error: "Batch requests are not supported"});
       return;
     }
     let server;
