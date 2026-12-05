@@ -198,8 +198,8 @@ firebase deploy --only storage
 firebase deploy --only functions
 ```
 
-Merging to `main` deploys **Firestore rules**, functions, then hosting via GitHub
-Actions; the backend goes first, so a new site never calls an old function. Two
+Merging to `main` deploys functions, then **Firestore rules**, then hosting via
+GitHub Actions; the backend goes first, so a new site never calls an old function. Two
 things are *not* deployed by CI, because the CI service account lacks the
 permissions — run these manually as project owner when they change:
 
@@ -306,6 +306,7 @@ Picking a partner's desk reserves it for that partner: it is hidden from other m
 | `oauth` | HTTPS request | OAuth 2.1 authorization server for MCP connectors (#263), served through Hosting rewrites on `app.danangblockchainhub.com`: protected-resource and authorization-server metadata, dynamic client registration (Claude, ChatGPT and loopback callbacks only), Client ID Metadata Documents for four allowlisted client URLs (ChatGPT, Claude, Claude Code, Codex; fetched with a 3 s / 16 KB cap, no redirects, cached 1 h), authorize (binds the request to the browser with a `__session` cookie; RFC 9207 `iss` on every response), the consent page's `POST /oauth/consent-action` (describe, approve, deny; ID token + same browser), token (PKCE S256, rotating refresh tokens) and revoke. Discovery on (`DISCOVERY_ENABLED` in `functions/oauth/config.js`) |
 | `manageMcpToken` | Callable | Issue, inspect and revoke the signed-in member’s one personal token (90-day expiry); `listGrants`/`revokeGrant` list and disconnect the member's sign-in apps (Profile → Connected apps) |
 | `checkBookingConflicts` | Callable | Server-side validation to prevent double-bookings |
+| `getAmenityBookingRanges` | Callable | Busy ranges for one amenity (start, end, status only; no member or booking ids) so the booking calendar can grey out taken slots; window capped at 60 days |
 | `editOwnEvent` | Callable | Validates and saves an organizer's future-event revision; resubmits live or rejected events |
 | `getEventOrganizer` | Callable | Signed-in members load the organizer profile of an approved event for the host modal (organizer and admins: any status); `members` stays unreadable to other members in `firestore.rules` |
 | `updateEventRegistration` | Callable | The only member write path to an event's `attendees`/`waitlist`: `{eventId, action}` with `register`, `unregister`, `joinWaitlist` or `leaveWaitlist`, applied to the signed-in member only, in a transaction. The event must be approved and not started; registering needs a free spot and the waitlist opens once the event is full |
@@ -407,7 +408,11 @@ src/
 └── main.jsx
 
 functions/
-└── index.js                      # All Cloud Function definitions
+├── index.js                      # Cloud Function exports and most handlers
+├── oauth/                        # OAuth 2.1 server for MCP connectors
+├── mcp*.js                       # MCP server, booking/event tools, tokens, quota
+├── accountDeletion.js, partnerDesks.js, renewals.js, walletMessage.js, …
+└── scripts/                      # One-off admin scripts (dry run by default)
 ```
 
 ---
@@ -494,8 +499,3 @@ To release, bump the version in a PR: `npm version minor --no-git-tag-version` f
 
 **Email not sending** — Confirm `EMAIL_PASS` is set via `firebase functions:secrets:set EMAIL_PASS` and the non-secret config is in `functions/.env.<project-id>`.
 
----
-
-## License
-
-MIT
