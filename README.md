@@ -189,7 +189,7 @@ To test the built app with Hosting headers, run `npm run emulators` and open the
 Substitute the actual values, including your custom Auth domain if configured. Keep each entry an exact HTTPS origin. On the Hosting preview, check the `Content-Security-Policy` response header on `/login`, then test Google sign-in and a booking availability check.
 
 ```bash
-# Deploy Firestore rules, Storage rules, and Cloud Functions
+# Deploy Firestore rules, Storage rules, Cloud Functions, and Hosting
 firebase deploy
 
 # Or individually:
@@ -211,7 +211,7 @@ firebase deploy --only storage
 #### New callable functions: invoker setup
 
 A newly added callable must be made publicly invokable on its first deploy.
-Since 2026-12-04 (#372) the CI deploy account can do that itself: it holds the
+The CI deploy account (#372) can do that itself: it holds the
 project custom role `ciFunctionInvokerSetter`, which carries only
 `run.services.getIamPolicy` and `run.services.setIamPolicy`. Do not replace it
 with a broader role such as Cloud Run Admin.
@@ -469,7 +469,7 @@ Admin Members → Delete runs `deleteMemberAccount` (`functions/accountDeletion.
 | `npm test` | Node test runner over `test/*.test.js` (Firestore rules tests skip unless the emulator host is configured) |
 | `npm run test:rules` | Firestore rules tests against the Firestore emulator (needs Java); also runs in CI on every PR and push to `main` |
 | `npm run preview` | Preview production build |
-| `firebase deploy` | Deploy Firestore rules, Storage rules, Functions |
+| `firebase deploy` | Deploy Firestore rules, Storage rules, Functions, and Hosting |
 | `firebase deploy --only functions` | Deploy Cloud Functions only |
 | `firebase deploy --only firestore:rules` | Deploy Firestore rules |
 | `firebase functions:log` | View real-time function logs |
