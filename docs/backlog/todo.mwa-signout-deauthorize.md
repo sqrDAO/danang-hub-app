@@ -8,7 +8,7 @@ Issue: #352 (found while reviewing #348, spec `done.solana-mobile-wallet-adapter
 
 ## Files
 - `src/services/walletAuth.js` (edited) — remember the Solana wallet used; new `clearMobileWalletAuthorization()` (Android only) disconnects it when it is the Mobile Wallet Adapter, then clears the library's default authorization cache
-- `src/contexts/AuthContext.jsx` (edited) — `logout()` calls it after `signOut`, best effort
+- `src/contexts/AuthContext.jsx` (edited) — `logout()` starts it after `signOut` without awaiting it, best effort
 - `docs/backlog/todo.mwa-signout-deauthorize.md` (new) — this spec
 
 ## Acceptance
@@ -17,6 +17,9 @@ Issue: #352 (found while reviewing #348, spec `done.solana-mobile-wallet-adapter
 - [ ] The library's cache key `SolanaMobileWalletAdapterDefaultAuthorizationCache` is gone from `localStorage` after sign-out.
 - [ ] A failure while clearing (for example the chunk cannot load offline) is logged and does not make `logout()` throw.
 - [ ] Desktop and iOS do not download the `solana-mwa` chunk on sign-out.
+- [ ] An Android sign-out with no Solana wallet used this page load and no cached authorization does not download the `solana-mwa` chunk.
+- [ ] `logout()` resolves without waiting for the `solana-mwa` chunk.
+- [ ] A Solana sign-in that fails after the wallet connected (rejected signature, nonce or verify error) clears the cached authorization.
 - [ ] NOT: no `standard:disconnect` call on Phantom, Solflare or any other Solana wallet.
 - [ ] NOT: no change to the EVM flow, the legacy `window.solana` path, `generateWalletNonce` or `verifyWalletSignature`.
 - [ ] NOT: no change to `discoverSolanaWallets` or `registerMobileWalletAdapter` (wallet discovery is #351).
@@ -36,4 +39,5 @@ Issue: #352 (found while reviewing #348, spec `done.solana-mobile-wallet-adapter
 ## Notes
 - `standard:disconnect` on the library's Local wallet clears the cache and its in-memory authorization (`connected` goes false) but does not tell the wallet app to revoke the token; the next `authorize` without a token makes the wallet ask again.
 - Disconnecting the remembered wallet covers sign-in and sign-out in one page load. Clearing the cache directly covers a reload in between, where no wallet object holds the state.
-- The call runs after `signOut` so a slow chunk never delays signing out, and a failed sign-out does not clear the wallet.
+- The call starts after `signOut` and is not awaited, so a slow chunk never delays signing out or Header's redirect, and a failed sign-out does not clear the wallet.
+- A failed sign-in never reaches sign-out, so `signInWithSolanaWallet` clears on failure too; otherwise a cancelled signature on a shared phone leaves the next person connected to the same account.

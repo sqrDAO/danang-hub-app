@@ -170,13 +170,11 @@ export const AuthProvider = ({ children }) => {
       }
       await signOut(auth)
       setUserProfile(null)
-      // After signOut so a slow chunk never delays signing out. Best effort:
-      // the next Android wallet sign-in then asks the wallet again (#352).
-      try {
-        await clearMobileWalletAuthorization()
-      } catch (error) {
-        console.warn('Unable to clear the mobile wallet authorization during logout:', error)
-      }
+      // Not awaited, so a slow chunk never delays signing out or the redirect
+      // after it. Best effort: the next Android wallet sign-in then asks the
+      // wallet again (#352).
+      clearMobileWalletAuthorization().catch((error) =>
+        console.warn('Unable to clear the mobile wallet authorization during logout:', error))
     } catch (error) {
       console.error('Error signing out:', error)
       throw error

@@ -98,14 +98,28 @@ let solanaWalletInUse = null
  * cache covers a reload between sign-in and sign-out. Other Solana wallets
  * are left connected.
  */
+// The library's localStorage key (createDefaultAuthorizationCache), checked
+// here so sign-out loads the solana-mwa chunk only when there is state to clear.
+const MWA_AUTHORIZATION_CACHE_KEY = 'SolanaMobileWalletAdapterDefaultAuthorizationCache'
+
+const hasCachedMobileWalletAuthorization = () => {
+  try {
+    return window.localStorage.getItem(MWA_AUTHORIZATION_CACHE_KEY) !== null
+  } catch {
+    return false
+  }
+}
+
 export async function clearMobileWalletAuthorization() {
   if (!/android/i.test(navigator.userAgent)) return
+  if (!solanaWalletInUse && !hasCachedMobileWalletAuthorization()) return
   const { SolanaMobileWalletAdapterWalletName, createDefaultAuthorizationCache } =
     await import('@solana-mobile/wallet-standard-mobile')
   if (solanaWalletInUse?.name === SolanaMobileWalletAdapterWalletName) {
     await solanaWalletInUse.features['standard:disconnect'].disconnect()
   }
   await createDefaultAuthorizationCache().clear()
+  solanaWalletInUse = null
 }
 
 /**
@@ -182,9 +196,16 @@ const connectSolanaWallet = async (walletEntry) => {
  * Returns { user, address }.
  */
 export async function signInWithSolanaWallet(walletEntry) {
-  const { address, sign } = await connectSolanaWallet(walletEntry)
-  const { nonceId, message } = await requestSignIn(address, 'solana')
-  const signature = toHex(await sign(new TextEncoder().encode(message)))
-  const credential = await redeemSignIn({ nonceId, address, signature, chain: 'solana' })
-  return { user: credential.user, address }
+  try {
+    const { address, sign } = await connectSolanaWallet(walletEntry)
+    const { nonceId, message } = await requestSignIn(address, 'solana')
+    const signature = toHex(await sign(new TextEncoder().encode(message)))
+    const credential = await redeemSignIn({ nonceId, address, signature, chain: 'solana' })
+    return { user: credential.user, address }
+  } catch (error) {
+    // Nobody signed in, so no sign-out will clear what connect() cached (#352).
+    clearMobileWalletAuthorization().catch((clearError) =>
+      console.warn('Unable to clear the mobile wallet authorization after a failed sign-in:', clearError))
+    throw error
+  }
 }
