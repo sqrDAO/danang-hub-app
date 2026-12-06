@@ -118,7 +118,8 @@ const createBookingTools = (db, availability) => {
   const reserveQuota = async (tx, principal, args) => {
     const now = Date.now();
     const quotaRef = db.collection("mcpMemberQuotas").doc(principal.uid);
-    const next = nextDailyQuota((await tx.get(quotaRef)).data(), hubDay(now));
+    const quota = (await tx.get(quotaRef)).data();
+    const next = nextDailyQuota(quota, hubDay(now));
     if (!next) {
       fail(`You can make ${MCP_DAILY_CREATE_LIMIT} bookings a day through ` +
         "an AI agent; try again tomorrow (Hub time) or use the Hub portal.");
@@ -145,8 +146,9 @@ const createBookingTools = (db, availability) => {
           "them, or cancel one, before booking another.");
       }
     }
+    // Keep the per-member rate-limit fields (mcpTokens.js) on the shared doc.
     return () => tx.set(quotaRef,
-        {...next, updatedAt: new Date(now).toISOString()});
+        {...quota, ...next, updatedAt: new Date(now).toISOString()});
   };
   const create = (principal, args) => db.runTransaction(async (tx) => {
     const member = await memberFor(tx, principal);

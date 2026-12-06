@@ -301,7 +301,7 @@ Picking a partner's desk reserves it for that partner: it is hidden from other m
 
 | Function | Type | Description |
 |----------|------|-------------|
-| `mcp` | HTTPS request | Stateless MCP endpoint, six member booking tools plus `list_upcoming_events`. Accepts personal `dhm_` tokens anywhere and OAuth `dha_` access tokens (audience-checked) only through Hosting on `app.danangblockchainhub.com`, whose 401 carries `resource_metadata`; 60 requests/min per token or grant |
+| `mcp` | HTTPS request | Stateless MCP endpoint, six member booking tools plus `list_upcoming_events`. Accepts personal `dhm_` tokens anywhere and OAuth `dha_` access tokens (audience-checked) only through Hosting on `app.danangblockchainhub.com`, whose 401 carries `resource_metadata`; 60 requests/min per token or grant and per member; JSON-RPC batches are refused (400) |
 | `oauth` | HTTPS request | OAuth 2.1 authorization server for MCP connectors (#263), served through Hosting rewrites on `app.danangblockchainhub.com`: protected-resource and authorization-server metadata, dynamic client registration (Claude, ChatGPT and loopback callbacks only), Client ID Metadata Documents for four allowlisted client URLs (ChatGPT, Claude, Claude Code, Codex; fetched with a 3 s / 16 KB cap, no redirects, cached 1 h), authorize (binds the request to the browser with a `__session` cookie; RFC 9207 `iss` on every response), the consent page's `POST /oauth/consent-action` (describe, approve, deny; ID token + same browser), token (PKCE S256, rotating refresh tokens) and revoke. Discovery on (`DISCOVERY_ENABLED` in `functions/oauth/config.js`) |
 | `manageMcpToken` | Callable | Issue, inspect and revoke the signed-in member’s one personal token (90-day expiry); `listGrants`/`revokeGrant` list and disconnect the member's sign-in apps (Profile → Connected apps) |
 | `checkBookingConflicts` | Callable | Server-side validation to prevent double-bookings |
@@ -439,7 +439,7 @@ functions/
 | `mcpTokens` | Server-only SHA-256 token-hash IDs, member ID, expiry and per-minute request counter; raw tokens are never stored. |
 | `mcpTokenOwners` | Server-only per-member token metadata/index; one token per member, one generation per minute |
 | `mcpBookingLocks` | Server-only per-amenity transaction serialization documents for MCP creates |
-| `mcpMemberQuotas` | Server-only per-member daily counter of MCP booking creates (Hub day, count) |
+| `mcpMemberQuotas` | Server-only per-member counters: MCP booking creates per Hub day, and MCP requests per minute |
 | `oauthClients` | Server-only OAuth clients from dynamic registration (public, no secret; CIMD clients are not stored here); expire 1 day after registration unless used, then 30 days after each token exchange (`expiresAt` TTL) |
 | `oauthRequests` | Server-only pending authorization requests, 10-minute TTL, consumed once on approve or deny |
 | `oauthCodes` | Server-only SHA-256 hashes of authorization codes (60 s, single use; replaying a code that was already exchanged revokes its grant, a code burned by a failed PKCE check is just refused) |

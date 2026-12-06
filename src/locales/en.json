@@ -999,7 +999,7 @@
     "loopbackWarning": "This app runs on your own computer ({{host}}). Approve only if you started it yourself, for example from Claude Code or MCP Inspector. A website asking you to approve this is a phishing attempt.",
     "accessTitle": "It will be able to",
     "scopes": {
-      "bookings": "See amenities and availability, and list, create and cancel your own bookings."
+      "bookings": "See amenities and availability, and list, create and cancel your own bookings. See upcoming Hub events and whether you are registered or waitlisted for them."
     },
     "revokeHint": "Access lasts up to 90 days. You can disconnect it any time in Profile → Book with your AI agent → Connected apps.",
     "approve": "Approve",

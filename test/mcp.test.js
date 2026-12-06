@@ -105,7 +105,8 @@ test('MCP checks trusted profile age for unverified emails at issuance and on ev
   assert.equal((await current.authenticate('Bearer ' + verified.token)).uid, uid)
 })
 
-test('rate reservation is bounded: concurrent requests cannot overspend', async () => {
+test('rate reservation is bounded: concurrent requests cannot overspend', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 1) })
   const now = Date.now()
   const f = fixture()
   f.data.set(`mcpTokens/${hash}`, { uid, expiresAt: now + 86400000, window: Math.floor(now / 60000), count: 59 })
@@ -113,6 +114,24 @@ test('rate reservation is bounded: concurrent requests cannot overspend', async 
   const results = await Promise.allSettled([service.authenticate('Bearer ' + secret), service.authenticate('Bearer ' + secret)])
   assert.equal(results.filter(r => r.status === 'fulfilled').length, 1)
   assert.equal(results.find(r => r.status === 'rejected').reason.code, 'resource-exhausted')
+})
+
+test('a newer member window stays in effect across tokens; a refused request writes neither counter', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 1) })
+  const now = Date.now()
+  const f = fixture()
+  const other = hashToken('dhm_' + 'b'.repeat(64))
+  f.data.set(`mcpTokens/${other}`, { uid, expiresAt: now + 86400000 })
+  const storedWindow = Math.floor(now / 60000) + 1
+  f.data.set(`mcpMemberQuotas/${uid}`, { day: 'kept', creates: 3, window: storedWindow, count: 59 })
+  const service = createTokenService(f.db, auth)
+  await service.authenticate('Bearer ' + secret)
+  assert.equal(f.data.get(`mcpMemberQuotas/${uid}`).count, 60)
+  assert.equal(f.data.get(`mcpMemberQuotas/${uid}`).window, storedWindow)
+  assert.equal(f.data.get(`mcpMemberQuotas/${uid}`).creates, 3, 'the daily booking counter is kept')
+  await assert.rejects(service.authenticate('Bearer dhm_' + 'b'.repeat(64)), (e) => e.code === 'resource-exhausted')
+  assert.equal(f.data.get(`mcpTokens/${other}`).count, undefined)
+  assert.equal(f.data.get(`mcpMemberQuotas/${uid}`).count, 60)
 })
 
 test('create is pending, owner-bound, source-tagged and idempotent; competing create fails', async () => {
@@ -207,9 +226,10 @@ test('caps: cancelled, ended and portal bookings do not count toward the open pe
 
 test('caps: the 21st create of a Hub day is refused; retries are free; the next day resets', async () => {
   const f = withRoom()
-  f.data.set(`mcpMemberQuotas/${uid}`, { day: hubDay(Date.now()), creates: 19 })
+  f.data.set(`mcpMemberQuotas/${uid}`, { day: hubDay(Date.now()), creates: 19, window: 7, count: 5 })
   const first = await f.handlers.create_booking(f.principal, roomSlot(1))
   assert.equal(f.data.get(`mcpMemberQuotas/${uid}`).creates, 20)
+  assert.equal(f.data.get(`mcpMemberQuotas/${uid}`).count, 5, 'the rate-limit counter is kept')
   assert.equal((await f.handlers.create_booking(f.principal, roomSlot(1))).id, first.id)
   assert.equal(f.data.get(`mcpMemberQuotas/${uid}`).creates, 20)
   await assert.rejects(f.handlers.create_booking(f.principal, slot()), /20 bookings a day/)
@@ -402,6 +422,24 @@ test('authenticate tags each 401 with a reason code', async () => {
   f.data.set(`mcpTokens/${hash}`, { uid, expiresAt: Date.now() + 86400000 })
   const disabled = createTokenService(f.db, { getUser: async () => ({ disabled: true }) })
   assert.equal(await reason('Bearer ' + secret, disabled), 'disabled')
+})
+
+test('a JSON-RPC batch gets 400 before authentication and uses no request', async t => {
+  const f = fixture()
+  const service = createTokenService(f.db, auth)
+  const app = express()
+  app.use(express.json({ limit: '16kb' }))
+  app.all('/mcp', createHttpHandler(service.authenticate, f.handlers, []))
+  const listener = app.listen(0, '127.0.0.1')
+  await new Promise(resolve => listener.once('listening', resolve))
+  t.after(() => listener.close())
+  const call = { jsonrpc: '2.0', method: 'tools/list', params: {} }
+  const response = await fetch(`http://127.0.0.1:${listener.address().port}/mcp`, { method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: 'Bearer ' + secret },
+    body: JSON.stringify([{ ...call, id: 1 }, { ...call, id: 2 }]) })
+  assert.equal(response.status, 400)
+  assert.equal(f.data.get(`mcpTokens/${hash}`).count, undefined)
+  assert.equal(f.data.get(`mcpMemberQuotas/${uid}`), undefined)
 })
 
 test('401 logs one structured line with the reason and header shape, never token material', async t => {

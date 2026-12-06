@@ -997,7 +997,7 @@
     "loopbackWarning": "Ứng dụng này chạy trên chính máy tính của bạn ({{host}}). Chỉ cho phép nếu bạn tự khởi chạy nó, ví dụ từ Claude Code hoặc MCP Inspector. Nếu một trang web yêu cầu bạn cho phép, đó là lừa đảo.",
     "accessTitle": "Ứng dụng sẽ có thể",
     "scopes": {
-      "bookings": "Xem tiện ích và lịch trống, xem, tạo và hủy các lượt đặt chỗ của chính bạn."
+      "bookings": "Xem tiện ích và lịch trống, xem, tạo và hủy các lượt đặt chỗ của chính bạn. Xem các sự kiện sắp diễn ra tại Hub và bạn đã đăng ký hay đang ở danh sách chờ."
     },
     "revokeHint": "Quyền truy cập kéo dài tối đa 90 ngày. Bạn có thể ngắt kết nối bất cứ lúc nào tại Hồ sơ → Đặt chỗ qua trợ lý AI → Ứng dụng đã kết nối.",
     "approve": "Cho phép",
