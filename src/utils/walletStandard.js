@@ -9,14 +9,29 @@ const isSolanaSigner = (wallet) =>
 
 export const collectSolanaWallets = (target) => new Promise((resolve) => {
   const wallets = []
+  const seen = new Set()
 
-  const register = (wallet) => {
-    if (isSolanaSigner(wallet)) {
+  // Wallet Standard signature: register(...wallets) returns an unregister
+  // function. Nothing is listed after discovery, so unregister has no work.
+  const register = (...candidates) => {
+    for (const wallet of candidates) {
+      if (seen.has(wallet) || !isSolanaSigner(wallet)) continue
+      seen.add(wallet)
       wallets.push({ name: wallet.name, icon: wallet.icon, _wallet: wallet })
     }
+    return () => {}
   }
 
-  const handleRegister = (event) => event.detail?.({ register })
+  // A non-spec detail, or a wallet callback that throws, must not throw out of
+  // the listener or stop other wallets from registering.
+  const handleRegister = (event) => {
+    if (typeof event.detail !== 'function') return
+    try {
+      event.detail({ register })
+    } catch (error) {
+      console.warn('A wallet failed to register:', error)
+    }
+  }
   target.addEventListener('wallet-standard:register-wallet', handleRegister)
   target.dispatchEvent(new CustomEvent('wallet-standard:app-ready', { detail: { register } }))
 

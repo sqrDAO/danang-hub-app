@@ -33,10 +33,49 @@ test('a wallet that answers app-ready appears in the list', async () => {
   assert.deepEqual(wallets.map((w) => w.name), ['Early'])
 })
 
-test('wallets without Solana chains or signMessage are left out', async () => {
+test('wallets without Solana chains, connect or signMessage are left out', async () => {
   const target = new EventTarget()
   const pending = collectSolanaWallets(target)
   registerLate(target, { ...solanaWallet('EvmOnly'), chains: ['eip155:1'] })
   registerLate(target, { ...solanaWallet('NoSign'), features: { 'standard:connect': {} } })
+  registerLate(target, { ...solanaWallet('NoConnect'), features: { 'solana:signMessage': {} } })
   assert.deepEqual(await pending, [])
+})
+
+test('a register-wallet event whose detail is not a function is ignored', async () => {
+  const target = new EventTarget()
+  const pending = collectSolanaWallets(target)
+  target.dispatchEvent(new CustomEvent('wallet-standard:register-wallet', { detail: solanaWallet('Bad') }))
+  registerLate(target, solanaWallet('Good'))
+  assert.deepEqual((await pending).map((w) => w.name), ['Good'])
+})
+
+test('a wallet callback that throws does not stop other wallets', async () => {
+  const target = new EventTarget()
+  const pending = collectSolanaWallets(target)
+  target.dispatchEvent(new CustomEvent('wallet-standard:register-wallet', {
+    detail: () => { throw new Error('boom') },
+  }))
+  registerLate(target, solanaWallet('Good'))
+  assert.deepEqual((await pending).map((w) => w.name), ['Good'])
+})
+
+test('register takes several wallets and returns an unregister function', async () => {
+  const target = new EventTarget()
+  const pending = collectSolanaWallets(target)
+  let unregister
+  target.dispatchEvent(new CustomEvent('wallet-standard:register-wallet', {
+    detail: ({ register }) => { unregister = register(solanaWallet('A'), solanaWallet('B')) },
+  }))
+  assert.equal(typeof unregister, 'function')
+  assert.deepEqual((await pending).map((w) => w.name), ['A', 'B'])
+})
+
+test('a wallet registered twice is listed once', async () => {
+  const target = new EventTarget()
+  const wallet = solanaWallet('Twice')
+  target.addEventListener('wallet-standard:app-ready', ({ detail }) => detail.register(wallet))
+  const pending = collectSolanaWallets(target)
+  registerLate(target, wallet)
+  assert.deepEqual((await pending).map((w) => w.name), ['Twice'])
 })
