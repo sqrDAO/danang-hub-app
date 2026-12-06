@@ -414,7 +414,9 @@ src/
 └── main.jsx
 
 functions/
-├── index.js                      # Cloud Function exports and most handlers
+├── index.js                      # Region configuration and public Cloud Function exports
+├── callables.js, schedulers.js, triggers.js, walletAuth.js, mcpEndpoints.js
+├── notifications.js, push.js     # In-app and browser push delivery
 ├── oauth/                        # OAuth 2.1 server for MCP connectors
 ├── mcp*.js                       # MCP server, booking/event tools, tokens, quota
 ├── accountDeletion.js, partnerDesks.js, renewals.js, walletMessage.js, …

@@ -27,4 +27,20 @@ function toIdList(value) {
   return [...new Set(value.filter(isSafeDocIdPart))];
 }
 
-module.exports = {isSafeDocIdPart, toIdList};
+// Firestore doc ids used for notifications/push markers must be path-safe.
+/**
+ * Coerces a subject id into a path-safe document-id segment.
+ * @param {*} subjectId Event, booking, or plan identifier
+ * @param {string} [fallback="default"] Used when subjectId is unsafe
+ * @return {string} Safe subject id segment
+ */
+function toSafeSubjectId(subjectId, fallback = "default") {
+  if (isSafeDocIdPart(subjectId)) return subjectId;
+  console.error("Unsafe notification subject id; using fallback", {
+    subjectId: String(subjectId || "").slice(0, 200),
+    fallback,
+  });
+  return isSafeDocIdPart(fallback) ? fallback : "default";
+}
+
+module.exports = {isSafeDocIdPart, toIdList, toSafeSubjectId};

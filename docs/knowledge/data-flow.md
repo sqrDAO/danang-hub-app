@@ -50,7 +50,7 @@ re-marks proof on the owner's next sign-in, and the one-off
 `functions/scripts/check-verified-emails.cjs` (dry run by default) marks or
 clears every unmarked value against Firebase Auth.
 
-### Wallet auth = custom-token flow — `src/services/walletAuth.js` + `functions/index.js`
+### Wallet auth = custom-token flow — `src/services/walletAuth.js` + `functions/walletAuth.js`
 
 1. `discoverEIP6963Wallets()` / `discoverSolanaWallets()` enumerate installed wallets
    (EIP-6963 events; Wallet Standard with legacy `window.solana` fallback).
@@ -117,7 +117,7 @@ pending ──admin──▶ approved ──member/admin──▶ checked-in ─
 2. `createBooking()` (`src/services/bookings.js`) writes the doc with `status: 'pending'`
    and `Timestamp`-converted times.
 
-### Conflict semantics — `functions/index.js › checkBookingConflicts`
+### Conflict semantics — `functions/callables.js › checkBookingConflicts`
 
 - `availableDays` (top-level amenity field, default Mon–Fri `[1..5]`) is enforced for
   **every** amenity type.
@@ -266,7 +266,7 @@ pending ──admin reviewEvent(approve)──▶ approved      attendees[] ⇄ 
   don't book the Event Hall (ops agrees each event with its organizer), so there is no
   availability check or booking. Hall hours and closures are checked in the form. The
   status flip fires
-  **`notifyEventStatusChange`** (`functions/index.js`), which (1) writes a
+  **`notifyEventStatusChange`** (`functions/triggers.js`), which (1) writes a
   `notifications` doc for the organizer and (2) sends a styled HTML email via
   **nodemailer** (SMTP from `EMAIL_*` env, `EMAIL_PASS` from Secret Manager), always sent
   but only to the organizer's verified Auth email (`getVerifiedEmail`); no preference
