@@ -52,19 +52,41 @@ in the captured logs for this limited navigation. Logs did contain an extension
 `ethereum` redefinition error and a `THREE.Clock` deprecation warning; neither
 establishes a CSP failure. This was not a fresh sign-in or write-flow test.
 
+### Production evidence — 2026-12-07 (Asia/Ho_Chi_Minh)
+
+A fresh, signed-out Chrome 158.0.8127.108 profile on macOS loaded
+`app.danangblockchainhub.com` after commit `5d889d3` shipped.
+[Production deployment](https://github.com/sqrDAO/danang-hub-app/actions/runs/47680222815)
+
+The home page rendered the portal heading, one upcoming event card and 29 past
+event cards. Opening the upcoming card displayed a detail dialog with the
+selected event's title. The login page displayed email and
+password inputs, Google, Ethereum and Solana sign-in controls. Both documents
+carried an enforcing CSP. A listener attached before page scripts recorded
+zero document `securitypolicyviolation` events during these checks. The
+browser console also showed no CSP errors.
+
+Chrome handed control to `/sw.js`. With the browser context offline,
+reloading `/login` returned HTTP 200 from the service worker and displayed
+the app shell. Standalone launch and an update from a previously installed
+worker still need verification.
+
+### Verification matrix
+
 | Check | Result |
 | --- | --- |
 | `/`, `/login`, `/sw.js`: enforcing header present; report-only absent | Passed: production curl checks, 2026-11-21 |
-| Home, login, event list/detail load without CSP violations | Partial: signed-in home rendered; fresh public/login/event browser flows pending |
+| Signed-out home and login form | Passed in Chrome, 2026-12-07 |
+| Public event list and detail dialog | Passed in Chrome, 2026-12-07 |
 | Existing signed-in Profile and admin Bookings navigation | Partial: Profile/member/MCP controls rendered and Bookings heading visible; no CSP errors in captured logs |
-| Email sign-in and sign-out | Pending |
-| Google popup/redirect sign-in and sign-out | Pending |
-| EVM and Solana signature sign-in | Pending |
-| Booking availability, create and cancel own test booking | Pending |
-| Event create/edit with uploaded banner; avatar upload | Pending |
-| Luma, Meetup and Eventbrite cover import | Pending |
-| Push opt-in and receipt of a test notification | Pending |
-| Installed PWA reload and offline navigation, including worker update | Pending |
+| Email sign-in and sign-out | Pending — needs an authorized test account |
+| Google popup/redirect sign-in and sign-out | Pending — needs a test Google identity |
+| EVM and Solana signature sign-in | Pending — needs test wallets and approval of both sign-in messages |
+| Booking availability, create and cancel own test booking | Pending — needs a signed-in test member and an authorized slot |
+| Event create/edit with uploaded banner; avatar upload | Pending — needs a test member, authorized event and upload fixtures |
+| Luma, Meetup and Eventbrite cover import | Pending — needs an authorized event editor and a public event URL from each provider |
+| Push opt-in and receipt of a test notification | Pending — needs a signed-in test member, notification permission and a test delivery |
+| PWA reload, offline navigation and worker update | Partial — offline login reload passed in a browser tab. Standalone navigation and worker upgrade need an installed client with a previous worker |
 
 For each failed request distinguish CSP blocking from CORS, auth-domain
 authorization and backend errors. Add an origin only after tracing it to a
