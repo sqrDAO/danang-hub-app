@@ -14,6 +14,7 @@ import { showToast } from '../../utils/toast'
 import './Members.css'
 import { formatDateDDMMYYYY } from '../../utils/timezone'
 import { memberCreatedAtDate } from '../../utils/memberSort'
+import { formatMemberSinceDetail } from '../../utils/memberSince'
 import '../member/Profile.css'
 import { formatPhone } from '../../utils/phone'
 import { genderLabelKey } from '../../utils/profileFields'
@@ -21,24 +22,9 @@ import { genderLabelKey } from '../../utils/profileFields'
 const walletChainLabel = (address) =>
   address?.startsWith('0x') ? 'auth.ethereumWallet' : 'auth.solanaWallet'
 
-const formatMemberSince = (date, t) => {
-  const now = new Date()
-  const months = Math.floor((now - date) / (1000 * 60 * 60 * 24 * 30))
-  if (months < 1) return t('profile.memberSinceRelative.lessThanMonth')
-  if (months === 1) return t('profile.memberSinceRelative.oneMonth')
-  if (months < 12) return t('profile.memberSinceRelative.months', { count: months })
-  const years = Math.floor(months / 12)
-  return years === 1 ? t('profile.memberSinceRelative.oneYear') : t('profile.memberSinceRelative.years', { count: years })
-}
-
 const formatCreatedDate = (createdAt, t) => {
   const date = memberCreatedAtDate(createdAt)
   return date ? formatDateDDMMYYYY(date) : t('common.na')
-}
-
-const formatMemberSinceDetail = (createdAt, t) => {
-  const date = memberCreatedAtDate(createdAt)
-  return date ? `${formatDateDDMMYYYY(date)} (${formatMemberSince(date, t)})` : t('common.na')
 }
 
 const profileModalTitle = (member, t) =>
