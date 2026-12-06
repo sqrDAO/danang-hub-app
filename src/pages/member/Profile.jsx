@@ -6,7 +6,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useInvalidateQueries } from '../../hooks/useInvalidateQueries'
 import { useAuth } from '../../hooks/useAuth'
-import { formatDateDDMMYYYY } from '../../utils/timezone'
+import { formatMemberSinceDetail } from '../../utils/memberSince'
 import Layout from '../../components/Layout'
 import McpTokens from '../../components/McpTokens'
 import Avatar from '../../components/Avatar'
@@ -140,18 +140,6 @@ const validateProfileForm = (data, requireFields, t, phoneValid) => {
     return t('profile.validation.invalidPhone')
   }
   return null
-}
-
-const formatMemberSince = (createdAt, t) => {
-  if (!createdAt) return null
-  const date = new Date(createdAt)
-  const now = new Date()
-  const months = Math.floor((now - date) / (1000 * 60 * 60 * 24 * 30))
-  if (months < 1) return t('profile.memberSinceRelative.lessThanMonth')
-  if (months === 1) return t('profile.memberSinceRelative.oneMonth')
-  if (months < 12) return t('profile.memberSinceRelative.months', { count: months })
-  const years = Math.floor(months / 12)
-  return years === 1 ? t('profile.memberSinceRelative.oneYear') : t('profile.memberSinceRelative.years', { count: years })
 }
 
 const ProfileHeader = ({ userProfile, isAvatarUploading, avatarInputRef, onAvatarChange }) => {
@@ -597,9 +585,7 @@ const ProfileActivitySection = ({ userProfile, stats, statsLoading }) => {
       <div className="profile-detail-item">
         <span className="detail-label">{t('profile.memberSince')}</span>
         <span className="detail-value">
-          {userProfile.createdAt
-            ? `${formatDateDDMMYYYY(userProfile.createdAt)} (${formatMemberSince(userProfile.createdAt, t)})`
-            : t('common.na')}
+          {formatMemberSinceDetail(userProfile.createdAt, t)}
         </span>
       </div>
     </section>
