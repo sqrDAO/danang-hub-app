@@ -25,7 +25,8 @@ const tokenMetadata = (data) => ({
 });
 // 60 requests per minute per credential (a dhm_ token or an OAuth grant).
 const reserveWindow = (data, now) => {
-  const window = Math.floor(now / 60000);
+  // Another transaction can advance the window after this one samples now.
+  const window = Math.max(data.window ?? 0, Math.floor(now / 60000));
   const count = data.window === window ? data.count || 0 : 0;
   if (count >= 60) {
     throw new HttpsError("resource-exhausted", "Try again in one minute.");

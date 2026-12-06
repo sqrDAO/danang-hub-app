@@ -1,5 +1,5 @@
 # MCP: per-member rate limit and no JSON-RPC batches
-**Phase**: — · **Deps**: mcp-booking-caps-301 · **Issue**: [#361](https://github.com/sqrDAO/danang-hub-app/issues/361)
+**Phase**: — · **Deps**: mcp-booking-caps-301 · **Issues**: [#361](https://github.com/sqrDAO/danang-hub-app/issues/361), [#384](https://github.com/sqrDAO/danang-hub-app/issues/384)
 
 ## Goal
 The 60/min MCP limit counts per credential, so a member with several connected apps gets 60/min each, and one HTTP request can carry a JSON-RPC batch of up to 100 calls.
@@ -17,6 +17,8 @@ Add a per-member 60/min counter across all of a member's credentials, reject arr
 ## Acceptance
 - [ ] A member's 61st MCP request in one minute gets 429, whichever `dhm_` token or `dha_` grant carries it.
 - [ ] The per-credential 60/min counter still applies.
+- [ ] A request sampled before the stored minute counts toward the stored window and preserves its limit.
+- [ ] Rate-limit tests control the clock, including the transition into the next minute.
 - [ ] A refused request (per-member or per-credential) writes neither counter.
 - [ ] A POST whose JSON body is an array gets 400 and consumes no counter.
 - [ ] A `create_booking` quota write leaves `window`/`count` on `mcpMemberQuotas/{uid}` intact.

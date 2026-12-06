@@ -1042,7 +1042,8 @@ test('mcp rejects a dha_ token of a revoked or expired grant with 401', async ()
   assert.equal(await reasonOf(service.authenticate('Bearer ' + access, { hosted: true })), 'revoked')
 })
 
-test('dha_ requests are limited to 60 per minute per grant; lastUsedAt is written once per minute', async () => {
+test('dha_ requests are limited to 60 per minute per grant; lastUsedAt is written once per minute', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 1) })
   const store = memberStore()
   const { access, grantId } = await connected(store)
   const service = createTokenService(store.db, auth)
@@ -1051,13 +1052,14 @@ test('dha_ requests are limited to 60 per minute per grant; lastUsedAt is writte
   const grant = store.data.get(grantPath)
   assert.equal(typeof grant.lastUsedAt, 'number')
   await assert.rejects(service.authenticate('Bearer ' + access, { hosted: true }), (e) => e.code === 'resource-exhausted')
-  store.data.set(grantPath, { ...grant, lastUsedAt: 1, window: grant.window - 1 })
-  store.data.delete(`mcpMemberQuotas/${uid}`)
+  t.mock.timers.tick(60000)
   await service.authenticate('Bearer ' + access, { hosted: true })
-  assert.notEqual(store.data.get(grantPath).lastUsedAt, 1, 'a new window records lastUsedAt')
+  assert.equal(store.data.get(grantPath).lastUsedAt, Date.now(), 'a new window records lastUsedAt')
+  assert.equal(store.data.get(`mcpMemberQuotas/${uid}`).count, 1)
 })
 
-test('the 60/min limit is per member: a second grant shares the first one\'s minute', async () => {
+test('the 60/min limit is per member: a second grant shares the first one\'s minute', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 1) })
   const store = memberStore()
   const first = await connected(store)
   const second = await connected(store, Date.now() + 1000)
