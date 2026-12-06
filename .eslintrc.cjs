@@ -7,9 +7,8 @@ module.exports = {
     'plugin:react/jsx-runtime',
     'plugin:react-hooks/recommended',
   ],
-  // functions/ has its own Google-style config (linted via its predeploy hook);
-  // video/build is generated webpack output.
-  ignorePatterns: ['dist', 'dev-dist', 'functions', 'video', '.eslintrc.cjs'],
+  // functions/ has its own Google-style config (linted via its predeploy hook).
+  ignorePatterns: ['dist', 'dev-dist', 'functions', '.eslintrc.cjs'],
   parserOptions: { ecmaVersion: 'latest', sourceType: 'module' },
   settings: { react: { version: '18.2' } },
   plugins: ['react-refresh'],
