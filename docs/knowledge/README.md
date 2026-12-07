@@ -11,7 +11,7 @@ lives** so the always-loaded files stay lean:
 - **`docs/knowledge/`** (this folder) — long-form narrative: how data actually flows, why
   the system is shaped the way it is. Read on demand, never loaded wholesale.
 - **`docs/backlog/`** — work specs (`todo.*` / `done.*`), governed by the backlog workflow
-  in `CLAUDE.md`.
+  in `CLAUDE.md`; completed specs are archived in `docs/backlog/archive/`.
 - **`docs/product-vision.md`** — what this app is for and who it serves.
 
 ## Contents
