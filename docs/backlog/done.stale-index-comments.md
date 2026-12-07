@@ -7,7 +7,7 @@
 ## Files
 - `src/utils/conflictCheck.js` (edited) — `slot-unavailable` is raised in `functions/callables.js`
 - `src/utils/emailVerification.js` (edited) — `getVerifiedEmail` lives in `functions/triggers.js`
-- `src/services/partners.js` (edited) — `removePartner` lives in `functions/schedulers.js`
+- `src/services/partners.js` (edited) — `removePartner` lives in `functions/callables.js` (moved there by #403)
 - `src/services/functions.js` (edited) — `deleteMemberAccount` lives in `functions/callables.js`
 - `.github/copilot-instructions.md` (edited) — "Cloud Functions" heading and the "single file" sentence
 - `docs/backlog/todo.stale-index-comments.md` (new) — this spec
