@@ -265,7 +265,7 @@ const AdminEvents = () => {
           onShowMember={setHostModalMember}
         />
 
-        <HostProfileModal member={hostModalMember} onClose={() => setHostModalMember(null)} fallbackTitle="Host" />
+        <HostProfileModal member={hostModalMember} onClose={() => setHostModalMember(null)} fallbackTitle={t('memberEvents.host')} />
       </div>
     </Layout>
   )
