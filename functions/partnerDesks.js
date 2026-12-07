@@ -17,6 +17,14 @@ const PARTNER_DESK_MOVED_REASON = "partner-desk-moved";
 const SYNC_CANCEL_REASONS = [PARTNER_REMOVED_REASON, PARTNER_DESK_MOVED_REASON];
 const CANCELLABLE_STATUSES = ["pending", "approved"];
 
+// Firestore error codes a sync write may hit when the snapshot it planned
+// from is out of date. They are expected, not failures.
+const STALE_WRITE_CODES = [
+  5, // NOT_FOUND: the booking was deleted
+  6, // ALREADY_EXISTS: a retried or overlapping run created the day
+  9, // FAILED_PRECONDITION: the booking changed since it was read
+];
+
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 // Same window as a Fixed Desk day (src/utils/recurrence.js
@@ -269,6 +277,7 @@ module.exports = {
   PARTNER_DESK_DAYS_AHEAD,
   PARTNER_DESK_MOVED_REASON,
   PARTNER_REMOVED_REASON,
+  STALE_WRITE_CODES,
   deskCapacity,
   partnerDeskBookingId,
   partnerDeskDays,
