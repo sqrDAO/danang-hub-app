@@ -1,5 +1,5 @@
 // Event emails go only to a verified Auth email (getVerifiedEmail in
-// functions/index.js); verifying is optional. members.email just mirrors it.
+// functions/triggers.js); verifying is optional. members.email just mirrors it.
 // 'verified': Google, or an account that clicked its link.
 // 'unverified': a password account that hasn't yet.
 // 'none': a wallet (custom token) account, which has no Auth email and types

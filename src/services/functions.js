@@ -124,7 +124,7 @@ export const importEventFromUrl = async (url) => {
 }
 
 // Admin-only: deletes a member's account and personal data server-side
-// (deleteMemberAccount in functions/index.js). Resolves { deleted, counts }.
+// (deleteMemberAccount in functions/callables.js). Resolves { deleted, counts }.
 export const deleteMemberAccount = async (uid) => {
   const remove = httpsCallable(functions, 'deleteMemberAccount')
   const result = await remove({ uid })

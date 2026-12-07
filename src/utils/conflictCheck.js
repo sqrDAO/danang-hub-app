@@ -3,7 +3,7 @@
 // slot", and which message a failure should show. No Firebase imports, so
 // node --test can load this file.
 
-// Set by functions/index.js on the invalid-argument it raises for a closure,
+// Set by functions/callables.js on the invalid-argument it raises for a closure,
 // a day off or hours outside the amenity's. Malformed input carries no reason.
 export const SLOT_UNAVAILABLE_REASON = 'slot-unavailable'
 

@@ -105,7 +105,7 @@ export const countAttachedMembers = async (id) => {
   return (await attachedMembers(id)).size
 }
 
-// Removal runs server-side (removePartner in functions/index.js), which uses
+// Removal runs server-side (removePartner in functions/schedulers.js), which uses
 // the hourly sync's own rules for which days to cancel. Resolves
 // { daysPending: true } when the partner is gone but cancelling its days
 // failed: the hourly sync cancels them for the detached members.
