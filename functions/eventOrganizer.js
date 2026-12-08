@@ -8,12 +8,19 @@ const {HttpsError} = require("firebase-functions/v2/https");
 const PROFILE_FIELDS = ["displayName", "photoURL", "membershipType",
   "jobTitle", "company", "bio", "linkedIn", "website", "email", "phone"];
 
+// A Firestore Timestamp would reach the client as {_seconds, _nanoseconds}.
+const toIso = (value) =>
+  typeof value?.toDate === "function" ? value.toDate().toISOString() : value;
+
 const profileView = (id, member) => {
   const view = {id};
   for (const field of PROFILE_FIELDS) view[field] = member[field] ?? null;
-  // Proof only for the current address, so an old one never leaks.
-  view.verifiedEmail = member.email && member.verifiedEmail === member.email ?
-    member.email : null;
+  // Proof only for the current address, so an old one never leaks, and only
+  // when marked: unmarked legacy proof is not trusted (#339, #394).
+  const proven = member.email && member.verifiedEmail === member.email &&
+    member.verifiedEmailAt;
+  view.verifiedEmail = proven ? member.email : null;
+  view.verifiedEmailAt = proven ? toIso(member.verifiedEmailAt) : null;
   return view;
 };
 
