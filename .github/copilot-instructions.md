@@ -46,9 +46,9 @@ not mean a change is verified. Check behavior against the dev server or the emul
 - `storage.js` — Firebase Storage
 - `walletAuth.js` — EVM (EIP-6963) + Solana (Wallet Standard) sign-in via Cloud Functions + custom token
 
-### Cloud Functions (`functions/index.js`)
+### Cloud Functions (`functions/`)
 
-Every function lives in a single file; `README.md` holds the authoritative table.
+Handlers live in domain modules (`callables.js`, `schedulers.js`, `triggers.js`, `walletAuth.js`, `mcpEndpoints.js`); `index.js` only sets the region and re-exports them. `README.md` holds the authoritative table.
 - `checkBookingConflicts` — callable, authenticated
 - `generateWalletNonce` / `verifyWalletSignature` — callables, public (wallet sign-in)
 - `autoApproveDeskBooking` — Firestore `onCreate` on bookings
