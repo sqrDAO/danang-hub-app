@@ -71,6 +71,42 @@ reloading `/login` returned HTTP 200 from the service worker and displayed
 the app shell. Standalone launch and an update from a previously installed
 worker still need verification.
 
+### Production evidence — 2026-12-08 (Asia/Ho_Chi_Minh)
+
+A Playwright script drove Chromium 159.0.8154.6 against
+`app.danangblockchainhub.com`. The served CSP was byte-identical to
+`firebase.json` on `main` at `dbfd645`. A listener attached before page
+scripts recorded `securitypolicyviolation` events; it recorded **zero** across
+every step below. The account was an email/password **admin**, so member pages
+were reached through the member routes.
+
+- Email sign-in reached `/admin`. Sign-out returned to `/login`, and `/member`
+  then redirected to `/login`.
+- Nine admin and member pages rendered (dashboard, bookings, events,
+  amenities, members, profile).
+- A 30-minute Meeting Room booking was created through the calendar and
+  conflict check, listed as Pending, then deleted by its owner.
+- Luma, Meetup and Eventbrite imports each filled the form and downloaded
+  the cover into the banner input (webp/jpeg, 42–172 KB). None was submitted.
+- A pending event with an uploaded PNG banner was submitted; its card showed a
+  `firebasestorage.googleapis.com` banner URL. The request was then deleted.
+- On an emulated Pixel 7 in a persistent profile, push opt-in from Profile
+  created a Google push subscription and saved the preference. Opting out
+  removed the subscription.
+
+Not CSP: the `checkBookingConflicts` and `getAmenityBookingRanges`
+callables sometimes answered HTTP 400 on the bookings page. On the phone
+profile, a request for `/firebase-messaging-sw.js` received the HTML app
+shell (unsupported MIME type), and a push-token refresh logged
+`registration-failed`. Both are server or app responses, not blocked
+requests.
+
+Cleanup: the test booking and event request were deleted in the app. The
+event's banner object remains under `events/banners/`, because deleting a
+request does not delete its banner. Avatar upload was not run, to avoid
+replacing a real account's photo. It uses the same Storage origin as the
+banner upload.
+
 ### Verification matrix
 
 | Check | Result |
@@ -79,13 +115,13 @@ worker still need verification.
 | Signed-out home and login form | Passed in Chrome, 2026-12-07 |
 | Public event list and detail dialog | Passed in Chrome, 2026-12-07 |
 | Existing signed-in Profile and admin Bookings navigation | Partial: Profile/member/MCP controls rendered and Bookings heading visible; no CSP errors in captured logs |
-| Email sign-in and sign-out | Pending — needs an authorized test account |
+| Email sign-in and sign-out | Passed in Chromium 159 (scripted), 2026-12-08 |
 | Google popup/redirect sign-in and sign-out | Pending — needs a test Google identity |
 | EVM and Solana signature sign-in | Pending — needs test wallets and approval of both sign-in messages |
-| Booking availability, create and cancel own test booking | Pending — needs a signed-in test member and an authorized slot |
-| Event create/edit with uploaded banner; avatar upload | Pending — needs a test member, authorized event and upload fixtures |
-| Luma, Meetup and Eventbrite cover import | Pending — needs an authorized event editor and a public event URL from each provider |
-| Push opt-in and receipt of a test notification | Pending — needs a signed-in test member, notification permission and a test delivery |
+| Booking availability, create and cancel own test booking | Passed in Chromium 159 (scripted), 2026-12-08: created, then deleted while pending |
+| Event create/edit with uploaded banner; avatar upload | Partial: event create with banner upload passed 2026-12-08; avatar upload not run (same Storage origin) |
+| Luma, Meetup and Eventbrite cover import | Passed in Chromium 159 (scripted), 2026-12-08: all three covers downloaded |
+| Push opt-in and receipt of a test notification | Partial: opt-in and opt-out passed on emulated Android, 2026-12-08; receipt of a delivered notification not tested |
 | PWA reload, offline navigation and worker update | Partial — offline login reload passed in a browser tab. Standalone navigation and worker upgrade need an installed client with a previous worker |
 
 For each failed request distinguish CSP blocking from CORS, auth-domain
