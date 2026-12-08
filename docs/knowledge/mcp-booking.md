@@ -242,6 +242,10 @@ identifies itself with its client metadata document
 send custom API keys). If the connection fails, use Claude and report it on
 [#263](https://github.com/sqrDAO/danang-hub-app/issues/263).
 
+A listing in ChatGPT's app directory is being prepared (#323). Until it is
+listed, this custom MCP server is the only way in, and it stays as the fallback
+afterwards. Submission checklist: [`chatgpt-app-listing.md`](chatgpt-app-listing.md).
+
 Sources: [OpenAI connection instructions](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
 and [authentication requirements](https://developers.openai.com/plugins/build/auth).
 
