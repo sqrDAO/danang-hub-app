@@ -863,6 +863,7 @@
     "confirmCancel": "Cancel this partner desk plan? All pending/approved bookings in this plan will be cancelled."
   },
   "toast": {
+    "hostAccountDeleted": "This host's account no longer exists.",
     "hostProfileFailed": "Couldn't load the host's profile. Please try again.",
     "amenityCreatedWithUploadErrors": "Amenity created but some photos failed to upload: {{message}}",
     "amenityCreated": "Amenity created successfully!",
@@ -928,6 +929,8 @@
     "waitlistRemoved": "Removed from waitlist.",
     "waitlistRemoveFailed": "Failed to remove from waitlist. Please try again.",
     "eventNotFound": "Event not found",
+    "eventHasSpots": "This event still has spots. Register instead.",
+    "eventFull": "This event is full. Join the waitlist to get notified if a spot opens.",
     "eventNotAvailable": "This event is not available for registration.",
     "alreadyRegistered": "You are already registered for this event",
     "alreadyOnWaitlist": "You are already on the waitlist for this event",

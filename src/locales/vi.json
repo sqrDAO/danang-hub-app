@@ -861,6 +861,7 @@
     "confirmCancel": "Hủy gói bàn đối tác này? Tất cả lượt đặt chỗ đang chờ/đã duyệt trong gói sẽ bị hủy."
   },
   "toast": {
+    "hostAccountDeleted": "Tài khoản của người tổ chức này không còn tồn tại.",
     "hostProfileFailed": "Không thể tải hồ sơ người tổ chức. Vui lòng thử lại.",
     "amenityCreatedWithUploadErrors": "Đã tạo tiện ích nhưng một số ảnh tải lên thất bại: {{message}}",
     "amenityCreated": "Tạo tiện ích thành công!",
@@ -926,6 +927,8 @@
     "waitlistRemoved": "Đã xóa khỏi danh sách chờ.",
     "waitlistRemoveFailed": "Không thể xóa khỏi danh sách chờ. Vui lòng thử lại.",
     "eventNotFound": "Không tìm thấy sự kiện",
+    "eventHasSpots": "Sự kiện này vẫn còn chỗ. Hãy đăng ký thay vì vào danh sách chờ.",
+    "eventFull": "Sự kiện đã đầy. Hãy tham gia danh sách chờ để được thông báo khi có chỗ trống.",
     "eventNotAvailable": "Sự kiện này hiện không mở đăng ký.",
     "alreadyRegistered": "Bạn đã đăng ký sự kiện này",
     "alreadyOnWaitlist": "Bạn đã ở trong danh sách chờ của sự kiện này",

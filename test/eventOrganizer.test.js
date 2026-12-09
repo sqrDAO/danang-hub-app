@@ -4,12 +4,16 @@ import { createRequire } from 'node:module'
 import { makeStore } from './helpers/mcpStore.js'
 const require = createRequire(new URL('../functions/package.json', import.meta.url))
 const { getEventOrganizerProfile } = require('./eventOrganizer')
+const { isMemberEmailVerified } = await import('../src/utils/memberEmail.js')
+
+// Stands in for a Firestore Timestamp, which a callable would send as an object.
+const provedAt = { toDate: () => new Date('2026-11-21T00:00:00.000Z') }
 
 const organizer = {
   displayName: 'Alice', photoURL: 'https://img/a.png', membershipType: 'member',
   jobTitle: 'Founder', company: 'Hub', bio: 'Builds things', linkedIn: 'https://linkedin.com/in/a',
   website: 'https://a.dev', email: 'alice@example.com', verifiedEmail: 'alice@example.com',
-  phone: '+84905123456', gender: 'female', partnerId: 'p-1', walletAddress: '0xabc',
+  verifiedEmailAt: provedAt, phone: '+84905123456', gender: 'female', partnerId: 'p-1', walletAddress: '0xabc',
   locale: 'vi', notificationPreferences: { email: true }
 }
 const { db } = makeStore({
@@ -29,19 +33,36 @@ test('a member sees the host profile of an approved event, modal fields only', a
     id: 'alice', displayName: 'Alice', photoURL: 'https://img/a.png', membershipType: 'member',
     jobTitle: 'Founder', company: 'Hub', bio: 'Builds things', linkedIn: 'https://linkedin.com/in/a',
     website: 'https://a.dev', email: 'alice@example.com', verifiedEmail: 'alice@example.com',
-    phone: '+84905123456'
+    verifiedEmailAt: '2026-11-21T00:00:00.000Z', phone: '+84905123456'
   })
 })
 
 test('verifiedEmail is returned only for the current email', async () => {
   const { db: stale } = makeStore({
     'members/bob': { membershipType: 'member' },
-    'members/alice': { email: 'new@example.com', verifiedEmail: 'old@example.com' },
+    'members/alice': { email: 'new@example.com', verifiedEmail: 'old@example.com', verifiedEmailAt: provedAt },
     'events/live': { status: 'approved', organizerId: 'alice' }
   })
   const profile = await getEventOrganizerProfile(stale, 'bob', 'live')
   assert.equal(profile.verifiedEmail, null)
+  assert.equal(profile.verifiedEmailAt, null)
   assert.equal(JSON.stringify(profile).includes('old@example.com'), false)
+})
+
+test('marked proof reads as verified in the host modal (#394)', async () => {
+  assert.equal(isMemberEmailVerified(await load('bob', 'live')), true)
+})
+
+test('unmarked legacy proof is not returned (#339)', async () => {
+  const { db: legacy } = makeStore({
+    'members/bob': { membershipType: 'member' },
+    'members/alice': { email: 'alice@example.com', verifiedEmail: 'alice@example.com' },
+    'events/live': { status: 'approved', organizerId: 'alice' }
+  })
+  const profile = await getEventOrganizerProfile(legacy, 'bob', 'live')
+  assert.equal(profile.verifiedEmail, null)
+  assert.equal(profile.verifiedEmailAt, null)
+  assert.equal(isMemberEmailVerified(profile), false)
 })
 
 test('callers must be signed-in members', async () => {

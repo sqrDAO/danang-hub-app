@@ -2,7 +2,8 @@
 // The callable answers failed-precondition with details.reason; anything else
 // (network, permission, unknown) keeps the action's own generic message.
 const REASON_KEYS = {
-  full: 'memberEvents.eventFull',
+  full: 'toast.eventFull',
+  'not-full': 'toast.eventHasSpots',
   'not-approved': 'toast.eventNotAvailable',
   started: 'toast.eventNotAvailable',
   'already-registered': 'toast.alreadyRegistered'
