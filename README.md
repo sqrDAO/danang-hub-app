@@ -433,6 +433,7 @@ functions/
 ├── notifications.js, push.js     # In-app and browser push delivery
 ├── oauth/                        # OAuth 2.1 server for MCP connectors
 ├── mcp*.js                       # MCP server, booking/event tools, tokens, quota
+├── availabilityDecision.js      # Pure booking availability rule (peak seats vs capacity)
 ├── accountDeletion.js, partnerDesks.js, renewals.js, walletMessage.js, …
 └── scripts/                      # One-off admin scripts (dry run by default)
 ```

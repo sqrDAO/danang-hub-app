@@ -6,6 +6,7 @@ import {
   buildLocalDevProjects
 } from './localDevFixtures.js'
 import { holdsSeat } from '../utils/renewals.js'
+import { getPeakBookingCount } from '../utils/bookingRange.js'
 import { sortEventsNearestFirst } from '../utils/eventOrder.js'
 import { AMENITY_RESERVED, PARTNER_DESK, PARTNER_DESK_MISSING, PARTNER_DESK_TAKEN } from '../utils/deskPlans.js'
 
@@ -173,8 +174,11 @@ export const findLocalBookingConflicts = (bookings, amenities, query) => {
   )
   const amenity = amenities.find((item) => item.id === query.amenityId)
   if (amenity?.type === 'desk') {
+    // Full only when every seat is taken at some moment of the request.
     const capacity = amenity.capacity || 1
-    return { hasConflicts: overlaps.length >= capacity, conflicts: overlaps }
+    const window = { startMs: new Date(query.startTime).getTime(), endMs: new Date(query.endTime).getTime() }
+    const ranges = overlaps.map((booking) => [new Date(booking.startTime).getTime(), new Date(booking.endTime).getTime()])
+    return { hasConflicts: getPeakBookingCount(window, ranges) >= capacity, conflicts: overlaps }
   }
   return { hasConflicts: overlaps.length > 0, conflicts: overlaps }
 }
