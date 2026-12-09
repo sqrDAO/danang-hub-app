@@ -3,12 +3,26 @@
 // firebase-admin. The local dev store (src/services/localDevStore.js) mirrors
 // the desk rule; test/bookingAvailability.property.test.js checks both.
 
+// The Partner Desk sync (partnerDesks.js) counts its seats with seatsTaken
+// too, so this module must not require partnerDesks.js.
+
 const {bookingInterval} = require("./bookingTimes");
-const {deskCapacity} = require("./partnerDesks");
 const {holdsSeat} = require("./renewals");
 
 // Amenity types that support multiple concurrent bookings up to capacity
 const AMENITY_TYPES_WITH_CAPACITY_CONCURRENCY = ["desk"];
+
+/**
+ * Seats on a desk: a positive number capacity, else 1. The conflict check
+ * and the Partner Desk sync both read it here, so they agree.
+ * @param {Object} amenity Amenity data
+ * @return {number}
+ */
+function deskCapacity(amenity) {
+  const raw = amenity && typeof amenity.capacity === "number" ?
+    amenity.capacity : 1;
+  return raw > 0 ? raw : 1;
+}
 
 /**
  * Whether an existing booking overlaps the requested window. For non-empty
@@ -125,5 +139,7 @@ function decideAvailability({
 module.exports = {
   AMENITY_TYPES_WITH_CAPACITY_CONCURRENCY,
   decideAvailability,
+  deskCapacity,
   peakOccupancy,
+  seatsTaken,
 };

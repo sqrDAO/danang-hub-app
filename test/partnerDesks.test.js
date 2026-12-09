@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
+import fc from 'fast-check'
 
 const require = createRequire(import.meta.url)
 const {
@@ -165,6 +166,58 @@ test('skips days with no free seat and counts seats it books in the same run', (
   // Capacity 2: Monday has one seat left, so only m1 gets it.
   assert.equal(create.filter(b => b.id.endsWith('20300107')).length, 1)
   assert.equal(create.length, 9)
+})
+
+// Issue #426: a seat is taken by people at the same moment, not by every
+// booking that day. Bookings below are on desk-1 on Monday, in hub hours.
+const MONDAY_KEY = '20300107'
+const monday = (from, to, extra = {}) => ({
+  id: `h${from}-${to}`, memberId: 'other', amenityId: 'desk-1', status: 'approved',
+  startTime: new Date(MONDAY + from * HOUR), endTime: new Date(MONDAY + to * HOUR), ...extra
+})
+const bookedMonday = (overrides) => plan(overrides).create.some(b => b.id.endsWith(MONDAY_KEY))
+const withCapacity = (capacity) => new Map(amenities).set('desk-1', { type: 'desk', capacity })
+
+test('a 2-seat desk with 9–10 and 11–12 bookings still books the partner member', () => {
+  assert.equal(bookedMonday({ bookings: [monday(9, 10), monday(11, 12)] }), true)
+})
+
+test('a 2-seat desk with two bookings at the same moment is full that day', () => {
+  assert.equal(bookedMonday({ bookings: [monday(9, 11), monday(10, 12)] }), false)
+})
+
+test('bookings that only touch (one ends as the next starts) take one seat', () => {
+  assert.equal(bookedMonday({ bookings: [monday(9, 13), monday(13, 18)] }), true)
+  // Bookings touching the 9–18 window from outside take no seat at all.
+  const outside = [monday(7, 9), monday(18, 20)]
+  assert.equal(bookedMonday({ amenities: withCapacity(1), bookings: outside }), true)
+})
+
+test('a 1-seat desk is full with any booking inside the day', () => {
+  assert.equal(bookedMonday({ amenities: withCapacity(1), bookings: [monday(17, 18)] }), false)
+  assert.equal(bookedMonday({ amenities: withCapacity(1), bookings: [] }), true)
+})
+
+test('a seat the sync books in this run counts at every hour of the day', () => {
+  const members = [{ id: 'm1', partnerId: 'p-9am' }, { id: 'm2', partnerId: 'p-9am' }]
+  const { create } = plan({ members, bookings: [monday(9, 10)] })
+  assert.equal(create.filter(b => b.id.endsWith(MONDAY_KEY)).length, 1)
+})
+
+test('books the day exactly when the hour-by-hour peak leaves a seat (property)', () => {
+  const span = fc.tuple(fc.integer({ min: 6, max: 20 }), fc.integer({ min: 1, max: 6 }))
+    .map(([from, length]) => ({ from, to: Math.min(from + length, 21) }))
+  const booking = fc.record({ span, status: fc.constantFrom('pending', 'approved', 'checked-in', 'cancelled') })
+  fc.assert(fc.property(fc.integer({ min: 1, max: 3 }), fc.array(booking, { maxLength: 6 }), (capacity, list) => {
+    const bookings = list.map(({ span: { from, to }, status }, i) => ({ ...monday(from, to, { status }), id: `b${i}` }))
+    // Model: occupancy is constant within each whole hour of 9–18.
+    const holders = list.filter(b => b.status !== 'cancelled')
+    let peak = 0
+    for (let hour = 9; hour < 18; hour += 1) {
+      peak = Math.max(peak, holders.filter(b => b.span.from <= hour && hour < b.span.to).length)
+    }
+    return bookedMonday({ amenities: withCapacity(capacity), bookings }) === (peak < capacity)
+  }), { numRuns: 1000 })
 })
 
 test('ignores cancelled bookings and non-overlapping slots when counting seats', () => {
