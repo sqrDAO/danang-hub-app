@@ -32,8 +32,8 @@ tests do not exercise browser CSP enforcement.
 - Hosting also sends `X-Content-Type-Options`, `Referrer-Policy`,
   `Permissions-Policy` (camera, microphone, geolocation off),
   `Cross-Origin-Opener-Policy: same-origin-allow-popups` (keeps the Google
-  sign-in popup working) and `Strict-Transport-Security` on every response
-  (#359). SPA documents and `/sw.js` send `Cache-Control: no-cache`; hashed
+  sign-in popup working) on every response (#359). Firebase adds its own
+  `Strict-Transport-Security` and ignores one set in `firebase.json`. SPA documents and `/sw.js` send `Cache-Control: no-cache`; hashed
   `/assets/*.js|css` are `immutable`. Function rewrites set their own
   `no-store`, so the cache rule lists SPA routes instead of `**`.
 - There is no remote report collector. Inspect DevTools Console/Issues and

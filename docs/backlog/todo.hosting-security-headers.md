@@ -14,7 +14,8 @@ Users then get fixes on the next load, and a stored image URL can no longer pull
 - [ ] Every Hosting response carries `Referrer-Policy: strict-origin-when-cross-origin`.
 - [ ] Every Hosting response carries `Permissions-Policy: camera=(), microphone=(), geolocation=()`.
 - [ ] Every Hosting response carries `Cross-Origin-Opener-Policy: same-origin-allow-popups`.
-- [ ] Every Hosting response carries `Strict-Transport-Security: max-age=31536000; includeSubDomains`.
+- [ ] Every Hosting response carries Firebase's built-in `Strict-Transport-Security` (`max-age=31556926; includeSubDomains; preload`).
+- [ ] NOT: set `Strict-Transport-Security` in `firebase.json` (Firebase overrides it; seen on the PR preview).
 - [ ] `img-src` lists only `'self'`, `data:`, `blob:`, Firebase Storage, `lh3.googleusercontent.com` and the three import CDNs.
 - [ ] `style-src` drops `'unsafe-inline'`; `style-src-attr 'unsafe-inline'` keeps inline style attributes.
 - [ ] `/`, `/index.html`, `/sw.js`, `/login`, `/oauth/consent`, `/admin/**` and `/member/**` send `Cache-Control: no-cache`.
