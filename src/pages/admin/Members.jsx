@@ -6,6 +6,7 @@ import { useInvalidateQueries } from '../../hooks/useInvalidateQueries'
 import Layout from '../../components/Layout'
 import Modal from '../../components/Modal'
 import Avatar from '../../components/Avatar'
+import ProfileLink from '../../components/ProfileLink'
 import { getMembers, getMemberStats, updateMember, deleteMember } from '../../services/members'
 import { getPartners } from '../../services/partners'
 import PartnersPanel from './PartnersPanel'
@@ -157,9 +158,7 @@ const MemberProfessionalSection = ({ member, t }) => (
       <span className="detail-label">{t('profile.linkedIn')}</span>
       <span className="detail-value">
         {member.linkedIn ? (
-          <a href={member.linkedIn} target="_blank" rel="noopener noreferrer" className="profile-link">
-            {member.linkedIn}
-          </a>
+          <ProfileLink url={member.linkedIn} />
         ) : '—'}
       </span>
     </div>
@@ -167,9 +166,7 @@ const MemberProfessionalSection = ({ member, t }) => (
       <span className="detail-label">{t('profile.website')}</span>
       <span className="detail-value">
         {member.website ? (
-          <a href={member.website} target="_blank" rel="noopener noreferrer" className="profile-link">
-            {member.website}
-          </a>
+          <ProfileLink url={member.website} />
         ) : '—'}
       </span>
     </div>

@@ -170,6 +170,9 @@ export const AuthProvider = ({ children }) => {
       }
       await signOut(auth)
       setUserProfile(null)
+      // Shared devices: drop the service worker's cached Storage images
+      // (profile and event photos). Best effort, never delays the redirect.
+      globalThis.caches?.delete('firebase-storage-cache').catch(() => {})
       // Not awaited, so a slow chunk never delays signing out or the redirect
       // after it. Best effort: the next Android wallet sign-in then asks the
       // wallet again (#352).

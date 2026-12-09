@@ -703,6 +703,7 @@
     "eventRejectedWithReason": "Sự kiện \"{{title}}\" của bạn đã bị từ chối: {{reason}}",
     "eventApproved": "Sự kiện \"{{title}}\" của bạn đã được duyệt!",
     "confirmDelete": "Bạn có chắc chắn muốn xóa yêu cầu sự kiện này?",
+    "confirmRegister": "Đăng ký tham gia \"{{title}}\"?",
     "confirmUnregister": "Bạn có chắc chắn muốn hủy đăng ký sự kiện này?",
     "modal": {
       "title": "Yêu cầu tạo sự kiện",

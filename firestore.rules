@@ -92,6 +92,14 @@ service cloud.firestore {
     }
 
     // gender: one of GENDER_OPTIONS (src/utils/profileFields.js), empty, or unchanged.
+    // linkedIn/website render as links: a new value must be empty or http(s).
+    // An unchanged legacy value stays allowed so it never blocks other saves.
+    function ownerLinkAllowed(field, before) {
+      let value = request.resource.data.get(field, '');
+      return value == before || value == '' ||
+             (value is string && value.matches('(?i)https?://.+'));
+    }
+
     function ownerGenderAllowed(before) {
       let gender = request.resource.data.get('gender', '');
       return gender == before ||
@@ -110,7 +118,8 @@ service cloud.firestore {
                        !('partnerId' in request.resource.data) &&
                        ownerEmailAllowed('') && verifiedEmailAllowed(userId, '') &&
                        verifiedEmailMarkerAllowed(userId, null) &&
-                       ownerPhoneAllowed('') && ownerGenderAllowed('');
+                       ownerPhoneAllowed('') && ownerGenderAllowed('') &&
+                       ownerLinkAllowed('linkedIn', '') && ownerLinkAllowed('website', '');
       // Users can update their own profile (except membershipType and partnerId,
       // which they may not change or remove, and email, which follows their
       // Auth email when they have one)
@@ -121,7 +130,9 @@ service cloud.firestore {
                        verifiedEmailAllowed(userId, resource.data.get('verifiedEmail', '')) &&
                        verifiedEmailMarkerAllowed(userId, resource.data.get('verifiedEmailAt', null)) &&
                        ownerPhoneAllowed(resource.data.get('phone', '')) &&
-                       ownerGenderAllowed(resource.data.get('gender', ''));
+                       ownerGenderAllowed(resource.data.get('gender', '')) &&
+                       ownerLinkAllowed('linkedIn', resource.data.get('linkedIn', '')) &&
+                       ownerLinkAllowed('website', resource.data.get('website', ''));
       // Only admins can update membershipType or any member. A profile with no
       // membershipType (legacy) reads as 'member' here, so admins can still
       // edit its other fields.
