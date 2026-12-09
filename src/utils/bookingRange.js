@@ -21,7 +21,10 @@ const rangeState = (status, nextRange = null) => ({ status, nextRange })
 const overlapsCell = (cell, [bookingStartMs, bookingEndMs]) =>
   bookingStartMs < cell.endMs && bookingEndMs > cell.startMs
 
-const getPeakBookingCount = (cell, bookingRanges) => {
+// The most bookings in use at one instant of [cell.startMs, cell.endMs), from
+// ranges that overlap it. functions/availabilityDecision.js counts the same
+// peak on the server (test/bookingAvailability.property.test.js).
+export const getPeakBookingCount = (cell, bookingRanges) => {
   const checkTimes = new Set([cell.startMs])
 
   bookingRanges.forEach(([startMs]) => {

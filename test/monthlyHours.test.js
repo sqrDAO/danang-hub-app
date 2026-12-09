@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
+import fc from 'fast-check'
 import * as client from '../src/utils/monthlyHours.js'
 
 const require = createRequire(import.meta.url)
@@ -138,4 +139,43 @@ test('bookings with ISO-string times are read by their own window and counted', 
   assert.equal(server.usageByMonth(strings, amenityMap).get('2030-06'), 36)
   assert.equal(client.usageByMonth(strings, amenityList).get('2030-06'), 36)
   assert.deepEqual(server.monthOverLimit(judged, [...strings, judged], amenityMap), { month: '2030-06', hoursLeft: 4 })
+})
+
+// Generated ranges (#422): the two copies must agree on any range, above all
+// ones crossing hub month boundaries or spanning several months.
+const MONTH_EDGE_MS = at('2030-04-01', 0).getTime()
+const QUARTER_HOUR = 15 * 60e3
+// Starts within two days of a hub month boundary; lasts up to 70 days.
+const rangeArb = fc.tuple(fc.integer({ min: -192, max: 192 }), fc.integer({ min: 1, max: 70 * 96 }))
+  .map(([offset, length]) => ({
+    startTime: new Date(MONTH_EDGE_MS + offset * QUARTER_HOUR),
+    endTime: new Date(MONTH_EDGE_MS + (offset + length) * QUARTER_HOUR)
+  }))
+const bookingArb = fc.record({
+  id: fc.uuid(),
+  range: rangeArb,
+  amenityId: fc.constantFrom('desk-1', 'room'),
+  status: fc.constantFrom('pending', 'approved', 'checked-in', 'completed', 'cancelled'),
+  planType: fc.constantFrom(undefined, 'fixed-desk', 'partner-desk')
+}).map(({ range, ...rest }) => ({ memberId: 'm1', ...range, ...rest }))
+const near = (a, b) => a.size === b.size && [...a].every(([key, hours]) => Math.abs(b.get(key) - hours) < 1e-9)
+
+test('client and server split any generated range into the same hub months', () => {
+  fc.assert(fc.property(rangeArb, ({ startTime, endTime }) =>
+    near(client.hoursByMonth(startTime, endTime), server.hoursByMonth(startTime, endTime))), { numRuns: 1000 })
+})
+
+test('client and server count the same monthly usage for generated bookings', () => {
+  fc.assert(fc.property(fc.array(bookingArb, { maxLength: 8 }), (bookings) =>
+    near(client.usageByMonth(bookings, amenityList), server.usageByMonth(bookings, amenityMap))), { numRuns: 500 })
+})
+
+test('client and server agree on whether a generated booking goes over the limit', () => {
+  fc.assert(fc.property(fc.array(bookingArb, { maxLength: 8 }), rangeArb, (others, range) => {
+    const next = { id: 'next', memberId: 'm1', amenityId: 'desk-1', status: 'pending', ...range }
+    const fromClient = client.monthOverLimit([next], others, amenityList)
+    const fromServer = server.monthOverLimit(next, [...others, next], amenityMap)
+    return (fromClient === null) === (fromServer === null) &&
+      (fromClient === null || (fromClient.month === fromServer.month && Math.abs(fromClient.hoursLeft - fromServer.hoursLeft) < 1e-9))
+  }), { numRuns: 500 })
 })

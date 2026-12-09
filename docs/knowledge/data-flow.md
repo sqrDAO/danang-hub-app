@@ -127,8 +127,11 @@ pending ──admin──▶ approved ──member/admin──▶ checked-in ─
   **pending renewal day**, which holds no seat (`holdsSeat` in `functions/renewals.js`; see
   Fixed Desk renewals below).
 - **Desks allow concurrency**: `AMENITY_TYPES_WITH_CAPACITY_CONCURRENCY = ["desk"]` —
-  overlaps conflict only when `overlapCount >= capacity`. All other types are
-  single-occupancy.
+  a request conflicts only when, at some instant of it, the overlapping bookings
+  already fill every seat (peak concurrent occupancy `>= capacity`, not the count of
+  overlapping bookings; #422). All other types are single-occupancy. The rule is the
+  pure `decideAvailability` in `functions/availabilityDecision.js`;
+  `computeBookingAvailability` only loads the bookings.
 
 ### Monthly desk-hours limit — `functions/monthlyHours.js`
 
