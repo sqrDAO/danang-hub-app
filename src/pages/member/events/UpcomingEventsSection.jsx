@@ -89,7 +89,7 @@ const UpcomingEventContext = ({ isMyEvent, waitlistPosition, t }) => (
   </>
 )
 
-const UpcomingEventCard = ({ event, currentUserId, onOpenHost, onOpenDetails, handlers, t }) => {
+const UpcomingEventCard = ({ event, currentUserId, hostLinkFor, onOpenDetails, handlers, t }) => {
   const waitlistPosition = getEventWaitlistPosition(event, currentUserId)
   const isMyEvent = event.organizerId === currentUserId
   return (
@@ -97,7 +97,7 @@ const UpcomingEventCard = ({ event, currentUserId, onOpenHost, onOpenDetails, ha
       event={event}
       view="member"
       onOpen={onOpenDetails}
-      onShowHost={onOpenHost}
+      onShowHost={hostLinkFor(event)}
       context={(isMyEvent || waitlistPosition) && (
         <UpcomingEventContext isMyEvent={isMyEvent} waitlistPosition={waitlistPosition} t={t} />
       )}
@@ -115,7 +115,7 @@ const UpcomingEventCard = ({ event, currentUserId, onOpenHost, onOpenDetails, ha
   )
 }
 
-export const UpcomingEventsSection = ({ isLoadingEvents, eventsError, upcomingEvents, approvedEvents, currentUserId, onOpenHost, onOpenDetails, handlers, t }) => (
+export const UpcomingEventsSection = ({ isLoadingEvents, eventsError, upcomingEvents, approvedEvents, currentUserId, hostLinkFor, onOpenDetails, handlers, t }) => (
   <div className="events-section glass">
     <div className="section-header">
       <h2 className="section-title">{t('memberEvents.upcomingEvents')}</h2>
@@ -141,7 +141,7 @@ export const UpcomingEventsSection = ({ isLoadingEvents, eventsError, upcomingEv
             key={event.id}
             event={event}
             currentUserId={currentUserId}
-            onOpenHost={onOpenHost}
+            hostLinkFor={hostLinkFor}
             onOpenDetails={onOpenDetails}
             handlers={handlers}
             t={t}
