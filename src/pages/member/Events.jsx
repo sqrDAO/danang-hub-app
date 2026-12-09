@@ -81,7 +81,7 @@ const MemberEvents = () => {
     setDetailEvent,
     openDetails,
     handleDeleteMyEvent,
-    handleOpenHostModal
+    hostLinkFor
   } = interactions
 
   const upcomingEvents = filterUpcomingEvents(upcomingEventsData)
@@ -117,7 +117,7 @@ const MemberEvents = () => {
           upcomingEvents={upcomingEvents}
           approvedEvents={approvedEvents}
           currentUserId={currentUser?.uid}
-          onOpenHost={handleOpenHostModal}
+          hostLinkFor={hostLinkFor}
           onOpenDetails={openDetails}
           handlers={{
             onRegister: handleRegister,
@@ -136,7 +136,7 @@ const MemberEvents = () => {
         <PastEventsSection
           pastEvents={pastEvents}
           currentUserId={currentUser?.uid}
-          onOpenHost={handleOpenHostModal}
+          hostLinkFor={hostLinkFor}
           onOpenDetails={openDetails}
           t={t}
         />
@@ -167,7 +167,7 @@ const MemberEvents = () => {
           event={detailEvent?.event}
           view={detailEvent?.view}
           onClose={() => setDetailEvent(null)}
-          onShowHost={handleOpenHostModal}
+          onShowHost={detailEvent?.event && hostLinkFor(detailEvent.event)}
         />
 
         <HostProfileModal member={hostModalMember} onClose={() => setHostModalMember(null)} fallbackTitle={t('memberEvents.host')} />
