@@ -51,9 +51,11 @@ Member portal for the Da Nang Blockchain Hub coworking space. React 18 + Vite (p
 - `npm run test:rules` — when `firestore.rules` or a rules test changes
 - The suite covers pure helpers only, so it proves little on its own — still verify behavior in `npm run dev` or `firebase emulators:start`.
 
-### Clean-code caps (`.eslintrc.cjs`, scoped to `src/**`)
+### Clean-code caps (`eslint.config.js`, scoped to `src/**`)
 
 `complexity` ≤ 10, `max-statements` ≤ 30, `max-params` ≤ 5, `max-depth` ≤ 4, `max-nested-callbacks` ≤ 4 — all **`error`**, and the `lint` script runs `--max-warnings 0`, so any violation or new warning fails the build. Keep functions under the caps by extracting helpers/subcomponents; never add `eslint-disable` for these rules.
+
+`eslint-suppressions.json` records the `complexity` violations that eslint 9's stricter counting (`?.`, `??` and default values count as branches) surfaced in existing code. Never add to it. When you fix one, run `npx eslint . --prune-suppressions` (lint fails until you do), so the count only goes down.
 
 ## Backlog workflow (STRICT)
 

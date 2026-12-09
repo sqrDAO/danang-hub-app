@@ -9,6 +9,7 @@ import { promptPushOptInAfterSuccess } from '../../../utils/pushOptInPrompt'
 import { EVENT_LIST_KEYS, registerFromEventCard } from '../../../utils/eventRegistrationAction'
 import { getRegistrationErrorKey, isRegistrationRefusal } from '../../../utils/eventRegistrationErrors'
 import { clearActionParams } from './useMemberEventQueryActions'
+import { DELETED_MEMBER_ID } from '../../../utils/deletedMember'
 
 const withMember = (list, memberId) =>
   (list || []).includes(memberId) ? (list || []) : [...(list || []), memberId]
@@ -176,6 +177,11 @@ export const useMemberEventInteractions = ({
     }
   }
 
+  // Organizers whose profile is gone (account deleted, #395): their name stays
+  // on the event but is no longer a link. Members cannot list members, so this
+  // is learned from the first click.
+  const [goneOrganizerIds, setGoneOrganizerIds] = useState(() => new Set())
+
   const handleOpenHostModal = async (event) => {
     if (!event?.organizerId) return
     setHostModalMember(null)
@@ -183,13 +189,23 @@ export const useMemberEventInteractions = ({
       const member = await getEventOrganizer(event.id)
       if (member) setHostModalMember(member)
     } catch (error) {
+      if (error?.code === 'functions/not-found') {
+        setGoneOrganizerIds(ids => new Set(ids).add(event.organizerId))
+        showToast(t('toast.hostAccountDeleted'), 'info')
+        return
+      }
       console.warn('Failed to load organizer profile:', error)
       showToast(t('toast.hostProfileFailed'), 'error')
     }
   }
 
+  const hostLinkFor = (event) => {
+    const gone = event.organizerId === DELETED_MEMBER_ID || goneOrganizerIds.has(event.organizerId)
+    return gone ? undefined : handleOpenHostModal
+  }
+
   return {
     ...actions, hostModalMember, setHostModalMember, detailEvent, setDetailEvent, openDetails,
-    handleDeleteMyEvent, handleOpenHostModal
+    handleDeleteMyEvent, hostLinkFor
   }
 }

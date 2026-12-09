@@ -33,7 +33,7 @@ const runRegisterAction = async (eventId, ctx, isActive) => {
   if (!isActive() || outcome === 'registered') return
   const message = {
     missing: 'toast.eventNotFound', unavailable: 'toast.eventNotAvailable',
-    full: 'memberEvents.eventFull', alreadyRegistered: 'toast.alreadyRegistered',
+    full: 'toast.eventFull', alreadyRegistered: 'toast.alreadyRegistered',
     failed: 'toast.eventRegisterFailed'
   }[outcome]
   if (message) showToast(t(message), outcome === 'failed' ? 'error' : 'info')
