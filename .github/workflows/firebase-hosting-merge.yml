@@ -7,7 +7,42 @@ on:
       - main
 
 jobs:
+  # The same lint and unit tests as the pull request workflow, run again on
+  # the merged commit, which is the one that deploys: a PR can merge with red
+  # checks, or go green on an older base than the main it lands on.
+  checks:
+    name: Lint and unit tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node and dependencies
+        uses: ./.github/actions/setup-deps
+
+      - name: Lint app
+        run: npm run lint
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Lint Functions
+        run: npm run lint
+        working-directory: functions
+
+  # Firestore rules tests against the emulator (rules-tests.yml).
+  rules_tests:
+    uses: ./.github/workflows/rules-tests.yml
+    permissions:
+      contents: read
+
+  # Nothing deploys (Functions, rules or Hosting) unless lint, unit tests and
+  # rules tests passed on this commit; the build below runs before any deploy
+  # step, so a failed build stops the job too.
   build_and_deploy:
+    needs: [checks, rules_tests]
     runs-on: ubuntu-latest
     # The production service-account key is a secret of this environment,
     # which only runs from main: a pull request branch cannot read it, even

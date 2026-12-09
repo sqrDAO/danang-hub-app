@@ -5,13 +5,14 @@
 # rules that CI deploys to production were only ever tested on someone's
 # machine. Needs no secrets: the emulator runs against the fake demo-danang
 # project, so this also runs for pull requests from forks.
+#
+# On main it runs from firebase-hosting-merge.yml (workflow_call), which
+# deploys only after it passes, so there is no separate push trigger here.
 name: Firestore rules tests
 
 on:
   pull_request:
-  push:
-    branches:
-      - main
+  workflow_call:
 
 jobs:
   rules_tests:
