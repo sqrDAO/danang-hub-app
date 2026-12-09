@@ -28,7 +28,7 @@ Listing the Hub in ChatGPT's app directory is mostly account, review and listing
 - [ ] NOT: the token file itself (one-file follow-up once the owner has the token)
 
 ## Verify
-- `npm run lint && npm run build && npm test` → green (docs only; regression check)
+- `npm run lint && npm run build && npm test` → green (docs plus one `firebase.json` rewrite; regression check)
 - `grep -n "Hint" functions/mcpServer.js` → values match the doc's annotation table
 - `curl -sI https://app.danangblockchainhub.com/privacy` → 301 to sqrdao.com
 - `npm run build && firebase emulators:start --only hosting`, then `curl -si localhost:5000/.well-known/openai-apps-challenge` → 404; with a test `dist/openai-apps-challenge.txt` → 200 `text/plain` with its contents; `/dashboard` → 200 HTML

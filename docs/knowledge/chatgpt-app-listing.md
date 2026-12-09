@@ -8,8 +8,8 @@ OAuth sign-in, so nothing changes for members who already connected by hand.
 
 This page is the submission checklist. Most of the steps are owner actions in
 OpenAI's dashboard, not code. Requirements were read on 2026-12-08 from OpenAI's
-[plugin guidelines](https://developers.openai.com/apps-sdk/app-submission-guidelines),
-[MCP server review requirements](https://developers.openai.com/plugins/deploy/app-review.md)
+[plugin guidelines](https://developers.openai.com/plugins/plugin-guidelines),
+[MCP server review requirements](https://developers.openai.com/plugins/deploy/app-review)
 and [submission errors](https://developers.openai.com/plugins/deploy/submission-errors).
 OpenAI now calls apps "plugins", and the rules change, so recheck the portal
 before submitting.
