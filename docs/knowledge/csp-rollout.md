@@ -9,8 +9,13 @@ tests do not exercise browser CSP enforcement.
 
 - Scripts: same origin and Firebase Auth's `apis.google.com` helper only; no
   inline scripts or eval. This origin allowlist is not a nonce/hash strict CSP.
-- Styles retain inline support for React styles and Google Fonts. Fonts use
-  `fonts.gstatic.com`; HTTPS images, blobs and data images remain supported.
+- Stylesheets come from same origin and Google Fonts; only inline `style`
+  attributes are allowed (`style-src-attr 'unsafe-inline'`, #359), not
+  injected `<style>` elements. Fonts use `fonts.gstatic.com`.
+- Images: same origin, `data:`, `blob:`, Firebase Storage,
+  `lh3.googleusercontent.com` (Google profile photos) and the three import
+  CDNs (#359). A stored image URL on any other host renders broken; avatars
+  fall back to initials.
 - Connections name Firebase services and the pinned us-central1 callable host.
   Cover downloads name `images.lumacdn.com`, `secure-content.meetupstatic.com`
   and `img.evbuc.com` (the latter two support the imports merged in #247).
@@ -24,6 +29,13 @@ tests do not exercise browser CSP enforcement.
   and calls `fetch("http://localhost")` to raise Chrome's local network
   permission prompt. `connect-src` allows exactly `http://localhost` and
   `ws://localhost:*` for that; both stay on the device.
+- Hosting also sends `X-Content-Type-Options`, `Referrer-Policy`,
+  `Permissions-Policy` (camera, microphone, geolocation off),
+  `Cross-Origin-Opener-Policy: same-origin-allow-popups` (keeps the Google
+  sign-in popup working) and `Strict-Transport-Security` on every response
+  (#359). SPA documents and `/sw.js` send `Cache-Control: no-cache`; hashed
+  `/assets/*.js|css` are `immutable`. Function rewrites set their own
+  `no-store`, so the cache rule lists SPA routes instead of `**`.
 - There is no remote report collector. Inspect DevTools Console/Issues and
   Network with Preserve log enabled. Record directive and origin only, never
   tokens, query strings, account details or script samples.
