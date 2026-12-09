@@ -29,13 +29,23 @@ tests do not exercise browser CSP enforcement.
   and calls `fetch("http://localhost")` to raise Chrome's local network
   permission prompt. `connect-src` allows exactly `http://localhost` and
   `ws://localhost:*` for that; both stay on the device.
-- Hosting also sends `X-Content-Type-Options`, `Referrer-Policy`,
-  `Permissions-Policy` (camera, microphone, geolocation off),
-  `Cross-Origin-Opener-Policy: same-origin-allow-popups` (keeps the Google
-  sign-in popup working) on every response (#359). Firebase adds its own
-  `Strict-Transport-Security` and ignores one set in `firebase.json`. SPA documents and `/sw.js` send `Cache-Control: no-cache`; hashed
-  `/assets/*.js|css` are `immutable`. Function rewrites set their own
-  `no-store`, so the cache rule lists SPA routes instead of `**`.
+- Hosting also sends `X-Content-Type-Options`, `Referrer-Policy` and
+  `Permissions-Policy` (camera, microphone, geolocation off) on every
+  response (#359). Firebase adds its own `Strict-Transport-Security` and
+  ignores one set in `firebase.json`. SPA documents and `/sw.js` send
+  `Cache-Control: no-cache`; hashed `/assets/*.js|css` are `immutable`.
+  Function rewrites set their own `no-store`, so the cache rule lists SPA
+  routes instead of `**`.
+- `Cross-Origin-Opener-Policy: same-origin-allow-popups` goes on every path
+  except `/oauth` and `/oauth/**` (#416). `same-origin-allow-popups` keeps
+  our own Google sign-in popup working. The MCP OAuth flow (`/oauth/authorize`
+  redirect, `/oauth/consent`, `/oauth/consent-action`) runs in a window an AI
+  app may have opened as a popup; COOP there would cut that app's
+  `window.opener`. Hosting applies every matching header rule, so the COOP
+  rule is an RE2 `regex` (no lookahead) that never matches `/oauth` paths,
+  instead of relying on rule order. `/login` keeps COOP: the consent page
+  reaches it by client-side navigation, so no new document loads. Reloading
+  `/login` inside the OAuth window would still cut the opener.
 - There is no remote report collector. Inspect DevTools Console/Issues and
   Network with Preserve log enabled. Record directive and origin only, never
   tokens, query strings, account details or script samples.
@@ -51,7 +61,8 @@ not a pass.
 ### Production evidence — 2026-11-21
 
 Checks used `https://app.danangblockchainhub.com` on commit `e889121`
-(the #249 deployment, which includes #248). The [production workflow](https://github.com/sqrDAO/danang-hub-app/actions/runs/44901477940)
+(the #249 deployment, which includes #248). The
+[production workflow](https://github.com/sqrDAO/danang-hub-app/actions/runs/44901477940)
 and [Firestore rules tests](https://github.com/sqrDAO/danang-hub-app/actions/runs/44901477963)
 passed. These CI results do not prove browser flow compatibility.
 
