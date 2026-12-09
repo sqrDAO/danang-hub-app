@@ -59,7 +59,9 @@ Member portal for the Da Nang Blockchain Hub coworking space. React 18 + Vite (p
 
 ## Backlog workflow (STRICT)
 
-Issue first, spec when work begins. Findings, audits and proposed work start as a labeled GitHub issue, not a `todo.*` spec. Whoever picks up the issue writes `docs/backlog/todo.<slug>.md` (linking the issue) before writing code. No implementation without a spec. Rename to `done.<slug>.md` **only after explicit human approval** — that rename is the completion source of truth. Completed specs are later moved in bulk to `docs/backlog/archive/` so the top level lists only active work.
+Issue first, spec when work begins. Findings, audits and proposed work start as a labeled GitHub issue, not a `todo.*` spec. Whoever picks up the issue writes `docs/backlog/todo.<slug>.md` (linking the issue) before writing code. No implementation without a spec. Rename to `done.<slug>.md` **only after explicit human approval** — that rename is the completion source of truth. The rename stays at the top level; `done.*` specs are later swept in bulk into `docs/backlog/archive/` so the top level lists only active work.
+
+Archive sweep: when top-level `done.*` specs pile up (roughly monthly), open a `chore/` PR that runs `git mv docs/backlog/done.*.md docs/backlog/archive/` and repoints any full-path links (`git grep -n 'docs/backlog/done\.' -- ':!docs/reviews'` must print nothing). Leave `todo.*` specs and dated `docs/reviews/` snapshots alone.
 
 Loop: **Issue** (exists or opened first) → **Plan** (write spec) → **Do** (implement; update spec first if scope changes) → **Check** (`npm run lint && npm run build` green) → **Verify** (walk the spec's `## Verify`) → **Act** (present outputs; await approval; rename `todo.*` → `done.*`).
 
