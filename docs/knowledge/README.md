@@ -11,7 +11,7 @@ lives** so the always-loaded files stay lean:
 - **`docs/knowledge/`** (this folder) — long-form narrative: how data actually flows, why
   the system is shaped the way it is. Read on demand, never loaded wholesale.
 - **`docs/backlog/`** — work specs (`todo.*` / `done.*`), governed by the backlog workflow
-  in `CLAUDE.md`.
+  in `CLAUDE.md`; completed specs are archived in `docs/backlog/archive/`.
 - **`docs/product-vision.md`** — what this app is for and who it serves.
 
 ## Contents
@@ -20,6 +20,7 @@ lives** so the always-loaded files stay lean:
 |---|---|---|
 | [`data-flow.md`](./data-flow.md) | complete | End-to-end trace: auth (incl. wallet custom-token flow) → booking lifecycle → event lifecycle → Cloud Functions wiring → security rules, with real file paths |
 | [`organizer-event-edit-verification.md`](./organizer-event-edit-verification.md) | complete | Bounded checks and the emulator-backed organizer/member/admin acceptance matrix for event revisions |
+| [`solana-dapp-store.md`](./solana-dapp-store.md) | draft | Release guide for the Solana dApp Store app (#324): webshell build, key custody, device checks, portal submission, updates |
 | [`architecture.md`](./architecture.md) | stub | System shape: service layer, route protection, region pin, timezone strategy, theming, i18n, PWA, emulators |
 
 ## Conventions

@@ -60,7 +60,8 @@ ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
       <I18nextProvider i18n={i18n}>
-        <BrowserRouter>
+        {/* v6 behavior: show RouteFallback while a lazy page loads (#400) */}
+        <BrowserRouter useTransitions={false}>
           <AppErrorBoundary>
             <App />
           </AppErrorBoundary>

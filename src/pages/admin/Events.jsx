@@ -109,6 +109,10 @@ const AdminEvents = () => {
   // Admin still keeps the full members list for the organizer <select>, so the
   // pre-fetched roster doubles as the host-modal and registrants-modal source.
   const getOrganizer = (organizerId) => members.find(m => m.id === organizerId)
+  // A deleted organizer (#395) has no profile to open: their name shows as text.
+  const showHost = (hostEvent) => setHostModalMember(getOrganizer(hostEvent.organizerId))
+  const hostLinkFor = (event) =>
+    (membersLoading || getOrganizer(event.organizerId) ? showHost : undefined)
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -204,7 +208,7 @@ const AdminEvents = () => {
                 event={event}
                 amenities={amenities}
                 t={t}
-                onShowHost={() => setHostModalMember(getOrganizer(event.organizerId))}
+                onShowHost={hostLinkFor(event)}
                 onOpenDetails={setDetailEvent}
                 onShowRegistrants={setRegistrantsEvent}
                 onApprove={handleApprove}
@@ -251,7 +255,7 @@ const AdminEvents = () => {
           event={detailEvent}
           onClose={() => setDetailEvent(null)}
           amenities={amenities}
-          onShowHost={(hostEvent) => setHostModalMember(getOrganizer(hostEvent.organizerId))}
+          onShowHost={detailEvent && hostLinkFor(detailEvent)}
           onShowRegistrants={setRegistrantsEvent}
           view="admin"
         />
