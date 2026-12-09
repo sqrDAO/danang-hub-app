@@ -107,6 +107,18 @@ request does not delete its banner. Avatar upload was not run, to avoid
 replacing a real account's photo. It uses the same Storage origin as the
 banner upload.
 
+### Production evidence — 2026-12-09 (Asia/Ho_Chi_Minh)
+
+A person ran the flows a script cannot reach, against
+`app.danangblockchainhub.com` with DevTools Console log preserved and filtered
+for `Content Security`:
+
+- Google sign-in and sign-out: passed, no violations.
+- Ethereum (MetaMask) and Solana (Phantom) signature sign-in: passed, no
+  violations.
+- An app installed before the update picked up the new service worker after a
+  relaunch and navigated between pages: passed, no violations.
+
 ### Verification matrix
 
 | Check | Result |
@@ -116,13 +128,13 @@ banner upload.
 | Public event list and detail dialog | Passed in Chrome, 2026-12-07 |
 | Existing signed-in Profile and admin Bookings navigation | Partial: Profile/member/MCP controls rendered and Bookings heading visible; no CSP errors in captured logs |
 | Email sign-in and sign-out | Passed in Chromium 159 (scripted), 2026-12-08 |
-| Google popup/redirect sign-in and sign-out | Pending — needs a test Google identity |
-| EVM and Solana signature sign-in | Pending — needs test wallets and approval of both sign-in messages |
+| Google popup/redirect sign-in and sign-out | Passed by hand, 2026-12-09: no CSP violations in the Console |
+| EVM and Solana signature sign-in | Passed by hand, 2026-12-09: MetaMask and Phantom sign-in, no CSP violations |
 | Booking availability, create and cancel own test booking | Passed in Chromium 159 (scripted), 2026-12-08: created, then deleted while pending |
 | Event create/edit with uploaded banner; avatar upload | Partial: event create with banner upload passed 2026-12-08; avatar upload not run (same Storage origin) |
 | Luma, Meetup and Eventbrite cover import | Passed in Chromium 159 (scripted), 2026-12-08: all three covers downloaded |
 | Push opt-in and receipt of a test notification | Partial: opt-in and opt-out passed on emulated Android, 2026-12-08; receipt of a delivered notification not tested |
-| PWA reload, offline navigation and worker update | Partial — offline login reload passed in a browser tab. Standalone navigation and worker upgrade need an installed client with a previous worker |
+| PWA reload, offline navigation and worker update | Passed: offline login reload in a browser tab, 2026-12-07; installed-app worker update and navigation by hand, 2026-12-09 |
 
 For each failed request distinguish CSP blocking from CORS, auth-domain
 authorization and backend errors. Add an origin only after tracing it to a
