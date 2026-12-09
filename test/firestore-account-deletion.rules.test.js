@@ -7,7 +7,7 @@ import { doc, getDoc, setDoc } from 'firebase/firestore'
 const require = createRequire(new URL('../functions/package.json', import.meta.url))
 const { initializeApp, deleteApp } = require('firebase-admin/app')
 const { getFirestore, FieldValue, Timestamp } = require('firebase-admin/firestore')
-const { createAccountDeletion, trackedWriter, nonceIds, DELETED_MEMBER_ID, ACCOUNT_DELETED_REASON } = require('./accountDeletion')
+const { createAccountDeletion, trackedWriter, nonceIds, bannerPath, DELETED_MEMBER_ID, ACCOUNT_DELETED_REASON } = require('./accountDeletion')
 const { getCancellationNotice } = require('./bookingNotifications')
 
 const emulator = { skip: !process.env.FIRESTORE_EMULATOR_HOST }
@@ -30,10 +30,11 @@ const seed = async (db) => {
     set('bookings/plan', { memberId: UID, amenityId: 'desk', status: 'completed', planType: 'fixed-desk', planGroupId: `partner_${UID}_x`, startTime: at(-50), endTime: at(-42) }),
     set('events/attending', { organizerId: 'other', status: 'approved', date: at(48), duration: 60, attendees: [UID, 'other'], waitlist: [] }),
     set('events/waiting', { organizerId: 'other', status: 'approved', date: at(48), duration: 60, attendees: ['other'], waitlist: [UID] }),
-    set('events/past', { organizerId: 'other', status: 'approved', date: at(-48), duration: 60, attendees: [UID], waitlist: ['other'] }),
-    set('events/hosted', { organizerId: UID, organizerDisplayName: 'Lan', status: 'approved', date: at(72), attendees: ['other'] }),
+    set('events/past', { organizerId: 'other', status: 'approved', date: at(-48), duration: 60, attendees: [UID, DELETED_MEMBER_ID], waitlist: ['other', UID] }),
+    set('events/hosted', { organizerId: UID, organizerDisplayName: 'Lan', organizerPhotoURL: `https://x/o/members%2F${UID}%2Favatar.png`, status: 'approved', date: at(72), attendees: ['other'] }),
+    set('events/hosted-past', { organizerId: UID, status: 'approved', date: at(-72), duration: 60, attendees: [UID, 'other'], waitlist: [], organizerPhotoURL: 'https://lh3.googleusercontent.com/a/photo' }),
     set('events/revised', { organizerId: UID, organizerDisplayName: 'Lan', status: 'pending', everApproved: true, date: at(72) }),
-    set('events/draft', { organizerId: UID, organizerDisplayName: 'Lan', status: 'pending', everApproved: false, date: at(72) }),
+    set('events/draft', { organizerId: UID, organizerDisplayName: 'Lan', status: 'pending', everApproved: false, date: at(72), bannerUrl: 'https://firebasestorage.googleapis.com/v0/b/demo.appspot.com/o/events%2Fbanners%2F1700-draft.png?alt=media&token=t' }),
     set('notifications/admin-booking', { userId: 'admin', bookingId: 'next', memberName: 'Lan' }),
     set('notifications/admin-event', { userId: 'admin', eventId: 'draft', organizerName: 'Lan' }),
     set('notifications/admin-other', { userId: 'admin', bookingId: 'others', memberName: 'Other' }),
@@ -57,9 +58,16 @@ const seed = async (db) => {
 }
 
 const fakes = () => {
-  const calls = { authDeleted: [], storagePrefixes: [] }
-  const auth = { deleteUser: async (uid) => { calls.authDeleted.push(uid) } }
-  const bucket = { deleteFiles: async ({ prefix }) => { calls.storagePrefixes.push(prefix) } }
+  const calls = { authDeleted: [], authLocked: [], storagePrefixes: [], storageFiles: [] }
+  const auth = {
+    updateUser: async (uid, { disabled }) => { if (disabled) calls.authLocked.push(`disabled:${uid}`) },
+    revokeRefreshTokens: async (uid) => { calls.authLocked.push(`revoked:${uid}`) },
+    deleteUser: async (uid) => { calls.authDeleted.push(uid) },
+  }
+  const bucket = {
+    deleteFiles: async ({ prefix }) => { calls.storagePrefixes.push(prefix) },
+    file: (path) => ({ delete: async () => { calls.storageFiles.push(path) } }),
+  }
   return { calls, auth, bucket }
 }
 
@@ -109,29 +117,40 @@ test('deleteMemberAccount removes the member and keeps anonymous history', emula
     const event = async (id) => (await db.doc(`events/${id}`).get()).data()
     assert.deepEqual((await event('attending')).attendees, ['other'])
     assert.deepEqual((await event('waiting')).waitlist, [])
-    assert.deepEqual((await event('past')).attendees, [UID], 'past events keep their lists')
-    assert.deepEqual((await event('past')).waitlist, ['other'])
+    assert.deepEqual((await event('past')).attendees, [DELETED_MEMBER_ID, DELETED_MEMBER_ID], 'ended events keep their counts')
+    assert.deepEqual((await event('past')).waitlist, ['other', DELETED_MEMBER_ID])
     const hosted = await event('hosted')
-    assert.equal(hosted.organizerId, UID)
+    assert.equal(hosted.organizerId, DELETED_MEMBER_ID)
     assert.equal(hosted.organizerDisplayName, 'Lan')
+    assert.equal(hosted.organizerPhotoURL, null, 'a photo URL holding the uid goes')
+    const hostedPast = await event('hosted-past')
+    assert.equal(hostedPast.organizerId, DELETED_MEMBER_ID)
+    assert.equal(hostedPast.organizerDisplayName, 'Lan', 'an older event gets the name from the profile')
+    assert.equal(hostedPast.organizerPhotoURL, 'https://lh3.googleusercontent.com/a/photo')
+    assert.deepEqual(hostedPast.attendees, [DELETED_MEMBER_ID, 'other'])
+    assert.equal((await event('revised')).organizerId, DELETED_MEMBER_ID)
 
     assert.deepEqual(calls.authDeleted, [UID])
+    assert.deepEqual(calls.authLocked, [`disabled:${UID}`, `revoked:${UID}`])
     assert.deepEqual(calls.storagePrefixes, [`members/${UID}/`])
+    assert.deepEqual(calls.storageFiles, ['events/banners/1700-draft.png'])
 
     const audits = await db.collection('accountDeletions').get()
     assert.equal(audits.size, 1)
     const audit = audits.docs[0].data()
     assert.equal(audit.deletedBy, 'admin')
-    assert.match(audit.uidHash, /^[a-f0-9]{64}$/)
+    assert.equal(audit.uidHash, undefined, 'no reversible hash of the uid')
     assert.ok(!JSON.stringify(audit).includes(UID), 'audit must not hold the uid')
     assert.equal(audit.counts.bookings, 5)
     assert.equal(audit.counts.unpublishedEvents, 1)
+    assert.equal(audit.counts.endedEvents, 2)
+    assert.equal(audit.counts.hostedEvents, 3)
 
     // Nothing left that names the uid, in a field or a doc id.
     for (const collection of ['bookings', 'events', 'notifications', 'oauthGrants', 'mcpTokens', 'push_notifications']) {
       const docs = (await db.collection(collection).get()).docs
       const leaks = docs.filter((d) => d.id.includes(UID) ||
-        (JSON.stringify(d.data()).includes(UID) && !(collection === 'events' && ['hosted', 'revised', 'past'].includes(d.id))))
+        JSON.stringify(d.data()).includes(UID))
       assert.deepEqual(leaks.map((d) => d.id), [], `${collection} still names the uid`)
     }
   })
@@ -148,13 +167,15 @@ test('deleteMemberAccount is admin-only and refuses self-deletion', emulator, as
     await assert.rejects(service.deleteMemberAccount('admin', 'a/b', NOW), { code: 'invalid-argument' })
     assert.equal((await db.doc(`members/${UID}`).get()).exists, true)
     assert.deepEqual(calls.authDeleted, [])
+    assert.deepEqual(calls.authLocked, [], 'a refused call locks nobody out')
   })
 })
 
 test('deleteMemberAccount tolerates an Auth user that is already gone', emulator, async () => {
   await withDb('account-deletion-noauth', async (db) => {
     await seed(db)
-    const auth = { deleteUser: async () => { throw Object.assign(new Error('gone'), { code: 'auth/user-not-found' }) } }
+    const gone = async () => { throw Object.assign(new Error('gone'), { code: 'auth/user-not-found' }) }
+    const auth = { updateUser: gone, revokeRefreshTokens: gone, deleteUser: gone }
     const service = createAccountDeletion({ db, auth, bucket: null, FieldValue })
     assert.equal((await service.deleteMemberAccount('admin', UID, NOW)).deleted, true)
   })
@@ -196,6 +217,7 @@ test('a failed write stops the deletion before the profile and Auth user go', em
     await assert.rejects(service.deleteMemberAccount('admin', UID, NOW), { code: 'internal' })
     assert.equal((await db.doc(`members/${UID}`).get()).exists, true)
     assert.deepEqual(calls.authDeleted, [])
+    assert.deepEqual(calls.authLocked, [`disabled:${UID}`, `revoked:${UID}`], 'locked out before any write')
     assert.equal((await db.collection('accountDeletions').get()).size, 0)
     // A second, working run completes the deletion.
     await createAccountDeletion({ db, auth, bucket, FieldValue }).deleteMemberAccount('admin', UID, NOW)
@@ -211,6 +233,14 @@ test('trackedWriter ignores a doc that vanished but records other failures', asy
   await writer.update({}, {})
   await writer.delete({})
   assert.equal(writer.failures.length, 1)
+})
+
+test('only banners the app uploaded map to a Storage path', () => {
+  assert.equal(bannerPath('https://firebasestorage.googleapis.com/v0/b/demo.appspot.com/o/events%2Fbanners%2F1700-draft.png?alt=media&token=t'), 'events/banners/1700-draft.png')
+  assert.equal(bannerPath('https://images.lumacdn.com/cover.jpg'), null)
+  assert.equal(bannerPath('https://x/o/members%2Fu%2Favatar.png'), null)
+  assert.equal(bannerPath('https://x/o/events%2Fbanners%2F..%2Fother'), null)
+  assert.equal(bannerPath(undefined), null)
 })
 
 test('address-keyed wallet nonces are found under the address as the client sent it', () => {

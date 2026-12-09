@@ -83,7 +83,7 @@ const Section = ({ title, hint, rows, shown, onShowMember, t }) => {
       </div>
       {hint && <p className="registrants-hint">{hint}</p>}
       <ol className="registrants-list">
-        {shown.map(row => <RegistrantRow key={row.uid} row={row} onShowMember={onShowMember} t={t} />)}
+        {shown.map(row => <RegistrantRow key={row.position} row={row} onShowMember={onShowMember} t={t} />)}
       </ol>
     </section>
   )

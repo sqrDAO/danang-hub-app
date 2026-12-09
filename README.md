@@ -326,7 +326,7 @@ Picking a partner's desk reserves it for that partner: it is hidden from other m
 | `reviewEvent` | Callable | Admin-only revision-aware approval/rejection; changes status only |
 | `importEventFromUrl` | Callable | Reads a public event page (Luma, Meetup / `meetu.ps`, Eventbrite `.com` / `.co.uk`; exact hosts only) and returns a draft that pre-fills the create form; reserves one of 10 hourly import attempts in a server-only counter |
 | `removePartner` | Callable | Admin-only partner removal: detaches its members, releases its desk and deletes it, then cancels the members' upcoming Partner Desk days (`partner-removed`) |
-| `deleteMemberAccount` | Callable | Admin-only account deletion (#356): anonymizes the member's bookings, cancels upcoming ones silently (`account-deleted`), removes them from upcoming event lists, deletes never-published hosted events, deletes their tokens, notifications, push tokens, Storage files, profile and Auth user, and writes an `accountDeletions` audit entry. See [Account deletion](#account-deletion) |
+| `deleteMemberAccount` | Callable | Admin-only account deletion (#356): anonymizes the member's bookings, cancels upcoming ones silently (`account-deleted`), removes them from upcoming event lists and puts `deleted-member` in their place in past ones and as organizer of kept events, deletes never-published hosted events and their banners, deletes their tokens, notifications, push tokens, Storage files, profile and Auth user, and writes an `accountDeletions` audit entry. See [Account deletion](#account-deletion) |
 | `generateWalletNonce` | Callable | Builds the wallet sign-in message (allowlisted domain and URI, address, chain, nonce, 5-min expiry), stores it under a random id and returns `{nonceId, message}`; refuses web origins outside the app's domains |
 | `verifyWalletSignature` | Callable | Verifies the EVM or Solana signature over the stored message for `nonceId`, consumes the nonce once → returns Firebase custom token |
 | `autoCheckoutExpiredBookings` | Scheduled (hourly) | Auto-completes bookings past their end time or booking date, then syncs Partner Desk days (books attached members on their partner's desk 28 days ahead, cancels days of detached members); cancels unapproved renewal days instead of completing them, and sends Fixed Desk ending reminders 3 days ahead |
@@ -464,18 +464,20 @@ functions/
 | `oauthRateLimits` | Server-only rate-limit counters: global and per-IP hourly DCR caps for hosted callbacks and for loopback, global, per-IP and per-browser hourly caps for `/oauth/authorize`, hosted and loopback unused-client buckets |
 | `nonces` | Server-only wallet sign-in requests under a random id: address, chain, `uid`, nonce, the message to sign, `expireAt` (5 minutes; Firestore TTL field). Deleted on use; a wallet's expired ones are deleted when it asks again |
 | `projects` | Hosting project info linked to events |
-| `accountDeletions` | Server-only audit of admin account deletions: `deletedBy`, `deletedAt`, per-collection `counts` and `uidHash` (SHA-256 of the deleted uid); never the uid or profile data |
+| `accountDeletions` | Server-only audit of admin account deletions: `deletedBy`, `deletedAt`, per-collection `counts`; never the uid, a hash of it, or profile data |
 
 ### Account deletion
 
-Admin Members → Delete runs `deleteMemberAccount` (`functions/accountDeletion.js`), which keeps the app in line with the [sqrdao.com privacy policy](https://www.sqrdao.com/privacy-policy#da-nang-blockchain-hub).
+Admin Members → Delete runs `deleteMemberAccount` (`functions/accountDeletion.js`), which keeps the app in line with the [sqrdao.com privacy policy](https://www.sqrdao.com/privacy-policy#da-nang-blockchain-hub). Events are world-readable and a wallet uid holds the wallet address, so no event keeps the uid (#362).
+
+- **First:** the Auth user is disabled and its refresh tokens revoked, so no new sign-in or token refresh can write during the cleanup. An ID token already issued stays valid for Firestore until it expires (at most an hour); deleting again later sweeps anything written in that window.
 
 - **Deleted:** `members/{uid}`, the Auth user (last), Storage files under `members/{uid}/`, `oauthGrants`/`oauthTokens`/`oauthCodes`, `mcpTokens`, `mcpTokenOwners`, `mcpMemberQuotas`, `importRateLimits`, `notifications`, `push_notifications` markers, `push_tokens/{uid}` with its devices, and a wallet account's nonce.
-- **Also deleted:** synced Partner Desk days (their `pd_<uid>_…` ids hold the uid), hosted events never published, and admin notifications about the member's bookings and those events.
+- **Also deleted:** synced Partner Desk days (their `pd_<uid>_…` ids hold the uid), hosted events never published with their uploaded `events/banners/` file, and admin notifications about the member's bookings and those events.
 - **Anonymized:** every other booking gets `memberId: "deleted-member"` (admin lists show "Deleted account") and `anonymizedAt`, and a plan group id holding the uid is rewritten; amenity, times and status stay as usage history. Pending or approved bookings that haven't started are cancelled with the silent reason `account-deleted` in the same write.
-- **Removed from:** `attendees` and `waitlist` of events that haven't ended, so a freed spot promotes the waitlist as usual. Past events keep their lists.
-- **Kept:** hosted events that are or were published, with their `organizerId` and `organizerDisplayName`, as the policy allows. Event banners they uploaded stay with those events.
-- If any write fails, the function stops with `internal` before deleting the profile and Auth user; deleting again completes it.
+- **Removed from:** `attendees` and `waitlist` of events that haven't ended, so a freed spot promotes the waitlist as usual. In ended events the uid is replaced by `deleted-member`, so attendance counts stay (the registrants list shows "Deleted account").
+- **Kept:** hosted events that are or were published, with their `organizerDisplayName` (filled from the profile when missing) and banner, as the policy allows; their `organizerId` becomes `deleted-member`, and an `organizerPhotoURL` holding the uid is cleared.
+- If any write fails, the function stops with `internal` before deleting the profile and Auth user, which stays disabled; deleting again completes it.
 - Admins cannot delete their own account this way. A deleted wallet member who signs in again gets a fresh, empty profile.
 
 ---
