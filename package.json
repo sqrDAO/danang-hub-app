@@ -8,7 +8,7 @@
     "dev:skipauth": "vite --mode skipauth",
     "build": "vite build",
     "emulators": "node scripts/build-emulator-hosting.mjs && firebase emulators:start --config firebase.emulators.local",
-    "lint": "eslint . --ext js,jsx --report-unused-disable-directives --max-warnings 0",
+    "lint": "eslint . --report-unused-disable-directives --max-warnings 0",
     "test": "node --test $(find test -name '*.test.js' -not -name '._*')",
     "test:rules": "npx --yes firebase-tools@15.25.1 emulators:exec --only firestore --project demo-danang \"node --test --test-concurrency=1 'test/*.rules.test.js'\"",
     "preview": "vite preview"
@@ -25,14 +25,16 @@
     "three": "^0.185.1"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@firebase/rules-unit-testing": "^5.0.1",
     "@types/react": "^18.2.43",
     "@types/react-dom": "^18.2.17",
     "@vitejs/plugin-react": "^5.2.0",
-    "eslint": "^8.55.0",
+    "eslint": "^9.39.5",
     "eslint-plugin-react": "^7.33.2",
-    "eslint-plugin-react-hooks": "^4.6.0",
+    "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.5",
+    "globals": "^17.15.0",
     "vite": "^7.3.8",
     "vite-plugin-pwa": "^1.3.0",
     "workbox-cacheable-response": "7.4.1",
