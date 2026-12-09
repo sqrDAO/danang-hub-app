@@ -15,7 +15,7 @@ flow has changed before (it used to be Bubblewrap/TWA).
 - **Wallet sign-in.** On Android, `registerMobileWalletAdapter` in
   `src/services/walletAuth.js` adds the Mobile Wallet Adapter (MWA) to the Solana picker,
   so Seed Vault and other phone wallets sign in through the normal nonce flow and land
-  on the same `sol_<addr>` account. See `docs/backlog/done.solana-mobile-wallet-adapter.md`.
+  on the same `sol_<addr>` account. See `docs/backlog/archive/done.solana-mobile-wallet-adapter.md`.
 - **Inside the shell.** The library skips most in-app WebViews but keeps the
   "Solana Mobile Web Shell" user agent (`isSolanaMobileWebShell` in
   `@solana-mobile/wallet-standard-mobile` 0.7.1), so the picker works inside the store app.

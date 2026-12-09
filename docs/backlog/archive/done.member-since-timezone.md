@@ -28,6 +28,6 @@ convention the sort uses, then format in Asia/Ho_Chi_Minh (issue #353).
 - regression: existing `test/memberSort.test.js` and `test/timezone.test.js` cases unchanged and green
 
 ## Notes
-Offset-free = UTC is the #347 decision (`docs/backlog/done.member-sort-utc.md`), kept here so the
+Offset-free = UTC is the #347 decision (`docs/backlog/archive/done.member-sort-utc.md`), kept here so the
 displayed date and the row order cannot disagree. The relative text keeps its 30-day-month
 approximation.
