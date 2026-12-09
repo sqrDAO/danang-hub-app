@@ -1,4 +1,5 @@
 import { initializeApp } from 'firebase/app'
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check'
 import { getAuth, GoogleAuthProvider, connectAuthEmulator } from 'firebase/auth'
 import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore'
 import { getFunctions, connectFunctionsEmulator } from 'firebase/functions'
@@ -7,6 +8,21 @@ import { firebaseConfig } from './firebaseConfig'
 
 // Initialize Firebase
 const app = initializeApp(firebaseConfig)
+
+// App Check: attach a token to every Firebase request so Cloud Functions can
+// refuse callers that are not this app (ENFORCE_APP_CHECK in functions/.env.*).
+// Off without a site key or on emulators. In dev, a registered debug token
+// stands in for reCAPTCHA.
+const appCheckSiteKey = import.meta.env.VITE_APPCHECK_SITE_KEY
+if (appCheckSiteKey && import.meta.env.VITE_USE_EMULATORS !== 'true') {
+  if (import.meta.env.DEV && import.meta.env.VITE_APPCHECK_DEBUG_TOKEN) {
+    globalThis.FIREBASE_APPCHECK_DEBUG_TOKEN = import.meta.env.VITE_APPCHECK_DEBUG_TOKEN
+  }
+  initializeAppCheck(app, {
+    provider: new ReCaptchaEnterpriseProvider(appCheckSiteKey),
+    isTokenAutoRefreshEnabled: true
+  })
+}
 
 // Initialize services
 export const auth = getAuth(app)

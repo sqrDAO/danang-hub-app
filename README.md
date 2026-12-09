@@ -159,6 +159,10 @@ VITE_FIREBASE_MESSAGING_SENDER_ID=123456789
 VITE_FIREBASE_APP_ID=1:123456789:web:abc123
 VITE_FIREBASE_VAPID_KEY=BLPUSH_PUBLIC_KEY_FROM_FIREBASE
 
+# Optional: App Check (see step 8); unset skips App Check
+# VITE_APPCHECK_SITE_KEY=your-recaptcha-enterprise-site-key
+# VITE_APPCHECK_DEBUG_TOKEN=dev-only-debug-token
+
 # Optional: route Auth/Firestore/Functions/Storage to local emulators
 # VITE_USE_EMULATORS=true
 # VITE_EMULATOR_HOST=localhost
@@ -285,11 +289,21 @@ In **Firebase Console → Project settings → Cloud Messaging → Web Push cert
 
 The app registers a custom service worker at `public/sw.js` to handle background FCM messages and keep the Workbox caching rules used by the PWA.
 
-### 8. Grant Admin Access
+### 8. App Check (optional)
+
+App Check lets Cloud Functions refuse calls that do not come from this web app.
+
+1. In **Firebase Console → App Check → Apps**, register the web app with **reCAPTCHA Enterprise**. Create the site key for the production and preview domains, then put it in `VITE_APPCHECK_SITE_KEY` (GitHub secret of the same name for CI builds).
+2. Deploy. In **App Check → APIs → Cloud Functions**, wait until nearly all requests show as verified (older cached PWA copies send none until they update).
+3. Set `ENFORCE_APP_CHECK=true` in `functions/.env.danang-hub-app` and deploy functions. Every callable then rejects requests without a valid token; HTTP endpoints (`mcp`, OAuth) are unaffected. To roll back, set it to `false` and redeploy functions.
+
+For `npm run dev` against a project that enforces App Check, add a debug token under **App Check → Apps → Manage debug tokens** and put it in `VITE_APPCHECK_DEBUG_TOKEN`. Emulator runs skip App Check.
+
+### 9. Grant Admin Access
 
 In **Firestore → Data**, find the user's document in the `members` collection and set `membershipType` to `"admin"`.
 
-### 9. Partner Organizations (optional)
+### 10. Partner Organizations (optional)
 
 Add partner organizations on `/admin/members`, pick each one's desk, then attach members from the member edit form. Their bookings appear on the next hourly run. To attach existing members in bulk by the `company` on their profile, run `node functions/scripts/assign-partners-by-company.cjs` (dry run) and, after reviewing the list, the same command with `--apply`. Other company names for a partner (DiiD's legal name, "Trí tuệ số") are listed in `PARTNER_ALIASES` in `functions/partners.js`.
 
