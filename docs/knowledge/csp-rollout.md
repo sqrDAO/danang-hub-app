@@ -22,6 +22,18 @@ tests do not exercise browser CSP enforcement.
 - Auth frames allow this project's firebaseapp.com domain and same origin.
   Workers/manifests are same-origin; objects are forbidden; base URLs, forms
   and embedding ancestors are restricted to same origin.
+- App Check (#358, off until `VITE_APPCHECK_SITE_KEY` is set): the Firebase
+  SDK loads `https://www.google.com/recaptcha/enterprise.js`, which pulls its
+  code from `www.gstatic.com/recaptcha/`, renders the anchor iframe from
+  `www.google.com/recaptcha/` (or `recaptcha.google.com/recaptcha/`) and
+  exchanges tokens at `content-firebaseappcheck.googleapis.com`. So
+  `script-src`, `frame-src` and `connect-src` carry the sources Google's
+  reCAPTCHA FAQ lists, plus the App Check endpoint in `connect-src`. Nothing
+  else was widened: no `style-src 'unsafe-inline'`, no new `img-src` hosts.
+  Unverified until a key exists: whether reCAPTCHA injects a `<style>`
+  element into our document. If the preview shows a `style-src-elem`
+  violation, add that block's `'sha256-…'` hash to `style-src` rather than
+  `'unsafe-inline'`.
 - Wallet signing uses injected providers. Do not add arbitrary wallet origins
   to fix extension-generated violations.
 - The one exception is the Solana Mobile Wallet Adapter on Android (#324): it
@@ -158,6 +170,7 @@ for `Content Security`:
 | Luma, Meetup and Eventbrite cover import | Passed in Chromium 159 (scripted), 2026-12-08: all three covers downloaded |
 | Push opt-in and receipt of a test notification | Partial: opt-in and opt-out passed on emulated Android, 2026-12-08; receipt of a delivered notification not tested |
 | PWA reload, offline navigation and worker update | Passed: offline login reload in a browser tab, 2026-12-07; installed-app worker update and navigation by hand, 2026-12-09 |
+| App Check token exchange (reCAPTCHA Enterprise) | Pending: needs the site key (#358); check on the PR preview first |
 
 For each failed request distinguish CSP blocking from CORS, auth-domain
 authorization and backend errors. Add an origin only after tracing it to a
