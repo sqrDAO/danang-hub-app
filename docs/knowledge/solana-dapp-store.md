@@ -7,8 +7,8 @@ reaches app users right away; the store only sees a new upload when the shell it
 changes.
 
 Status: not yet published. The publisher identity and key holder still need the
-owner's sign-off. Docs checked on 2026-12-08; re-check the linked pages before each
-first-time step, since the flow has changed before (it used to be Bubblewrap/TWA).
+owner's sign-off. Re-check the linked pages before each first-time step, since the
+flow has changed before (it used to be Bubblewrap/TWA).
 
 ## What is already in the app
 
@@ -75,7 +75,16 @@ Install with `npx solana-mobile@latest device install dnb-hub/app/build/outputs/
 on a Seeker or an Android emulator with a MWA wallet. Use Chrome remote debugging
 (`chrome://inspect`) to see the shell's console.
 
-- [ ] Login → Solana → wallet opens → approve connect and sign → dashboard; same member as on desktop
+Device test, 2026-12-08: shell built with `webshell build` (test keystore, never
+uploaded) on an Android phone (vivo, not a Seeker). Solflare and an up-to-date Phantom
+both signed in through MWA inside the shell and landed on the member account. Two wallet
+approvals (connect, then sign) are by design. After the second approval the screen
+stays blank for about 6 s, about 4 s of it the `verifyWalletSignature` cold start
+([#418](https://github.com/sqrDAO/danang-hub-app/issues/418)). Not yet checked: the
+items left unticked below, and Seed Vault on a real Seeker.
+
+- [x] Login → Solana → wallet opens → approve connect and sign → dashboard; same member as on desktop
+      (Solflare, Phantom; Seed Vault on a Seeker still to check)
 - [ ] Email + password sign-in
 - [ ] Google sign-in. **Likely to fail:** Google blocks its sign-in page inside embedded
       WebViews (`disallowed_useragent`), and the app uses `signInWithPopup`

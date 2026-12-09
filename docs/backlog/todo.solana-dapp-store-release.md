@@ -27,5 +27,6 @@ Slice 2 of #324: a step-by-step guide for wrapping app.danangblockchainhub.com a
 - each link in the guide opens the page it names
 
 ## Notes
-- Checked 2026-12-08: a `public/.well-known/` file already deploys and serves as `application/json` under the current `firebase.json` (`**/.*` ignore does not drop it, static files win over the `**` rewrite). Only relevant if the app later moves to a TWA.
+- No `assetlinks.json` is in the repo. Production `/.well-known/assetlinks.json` answers `[]` with `no-store` and `noindex` and no CSP: that is Firebase Hosting's auto-generated app association file (`appAssociation` defaults to `AUTO`), not ours. A `public/.well-known/` file would not deploy, since `hosting.ignore` lists `**/.*` (same finding as #411); serving one would need a rewrite to a non-dot path. Only relevant if the app later moves to a TWA.
+- Device test 2026-12-08 found a ~6 s blank screen after wallet approval from the `verifyWalletSignature` cold start: #418.
 - Done-when items left for later: listed in the store, device checks passed, README feature list updated.
