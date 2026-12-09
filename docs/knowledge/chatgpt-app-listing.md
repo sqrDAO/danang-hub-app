@@ -31,7 +31,7 @@ pickers). Widgets can come in a later version.
 | Square logo and composer icon (PNG/JPEG/WebP, 48 to 4096 px, at most 5 MiB) | Met: `public/assets/favicon/android-chrome-512x512.png` (512×512). |
 | No restricted data (card data, health data, government IDs, passwords or API keys) | Met: the tools never ask for or return any of these. |
 | Verified publisher identity (individual or business) | **Owner**: OpenAI Platform dashboard, general settings. The developer name must match it. |
-| Domain verification token at `/.well-known/openai-apps-challenge` | **Owner, then a small code change** (see [Domain verification](#domain-verification)). |
+| Domain verification token at `/.well-known/openai-apps-challenge` | Path wired (404 until the token file exists). **Owner** gets the token; then a one-file PR (see [Domain verification](#domain-verification)). |
 | Support contact | **Owner**: a contact that members can reach. The privacy policy already gives one for data requests. |
 | Reviewer demo account | **Owner** (see [Reviewer account](#reviewer-account)). |
 | Demo recording URL | **Owner**: a short screen recording of the five positive test cases. |
@@ -69,13 +69,24 @@ this, explain that in the reply. Don't remove the fields.
 ## Domain verification
 
 OpenAI gives a token that must be served as plain text at
-`https://app.danangblockchainhub.com/.well-known/openai-apps-challenge`. Today
-that path returns the app's `index.html`, because the catch-all `**` rewrite in
-`firebase.json` answers any unknown path. Also, `firebase.json`
-`hosting.ignore` lists `**/.*`, so a file under `public/.well-known/` would not
-deploy at all. Once the owner has the token, a follow-up PR either serves it
-from a small rewrite or narrows that ignore rule, and verifies it with `curl`
-after deploy.
+`https://app.danangblockchainhub.com/.well-known/openai-apps-challenge`. The
+path is already wired: a rewrite in `firebase.json` (placed before the
+catch-all `**`) maps it to `/openai-apps-challenge.txt`. A rewrite is used
+because `hosting.ignore` lists `**/.*`, so a file under `public/.well-known/`
+would never deploy. Until the token file exists, the path returns 404.
+
+Once the owner has the token, the follow-up PR adds one file and changes
+nothing else:
+
+```bash
+printf '%s' '<token from the OpenAI portal>' > public/openai-apps-challenge.txt
+```
+
+`printf '%s'` writes the token with no trailing newline. Vite copies `public/`
+into `dist/`, so the file deploys with the next hosting release. After the
+deploy, `curl -si https://app.danangblockchainhub.com/.well-known/openai-apps-challenge`
+should show `200`, `content-type: text/plain` and exactly the token. Then press
+**Verify** in the portal.
 
 ## Reviewer account
 

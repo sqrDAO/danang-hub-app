@@ -8,6 +8,7 @@ Listing the Hub in ChatGPT's app directory is mostly account, review and listing
 - `docs/knowledge/chatgpt-app-listing.md` (new) — requirements checklist, server gap check, annotation reasons, reviewer test cases, draft EN/VI listing text, owner steps
 - `docs/knowledge/mcp-booking.md` (edited) — ChatGPT section links the listing doc; custom connector stays the way in until the app is listed
 - `README.md` (edited) — AI Agent Booking feature line links the listing doc
+- `firebase.json` (edited) — rewrite `/.well-known/openai-apps-challenge` → `/openai-apps-challenge.txt`, ahead of the `**` catch-all
 
 ## Acceptance
 - [ ] The doc lists OpenAI's submission requirements with links to OpenAI's pages
@@ -22,12 +23,15 @@ Listing the Hub in ChatGPT's app directory is mostly account, review and listing
 - [ ] `mcp-booking.md` and the README link the doc
 - [ ] NOT: ChatGPT UI widgets (plain tools only for the first listing)
 - [ ] NOT: changes to tools, annotations, booking rules or MCP rate limits
-- [ ] NOT: the domain-verification file (follow-up once the owner has the token)
+- [ ] `/.well-known/openai-apps-challenge` returns 404 while `public/openai-apps-challenge.txt` is absent
+- [ ] `/.well-known/openai-apps-challenge` returns the file as `text/plain` once it exists
+- [ ] NOT: the token file itself (one-file follow-up once the owner has the token)
 
 ## Verify
 - `npm run lint && npm run build && npm test` → green (docs only; regression check)
 - `grep -n "Hint" functions/mcpServer.js` → values match the doc's annotation table
 - `curl -sI https://app.danangblockchainhub.com/privacy` → 301 to sqrdao.com
+- `npm run build && firebase emulators:start --only hosting`, then `curl -si localhost:5000/.well-known/openai-apps-challenge` → 404; with a test `dist/openai-apps-challenge.txt` → 200 `text/plain` with its contents; `/dashboard` → 200 HTML
 
 ## Notes
 - Requirements were read from developers.openai.com on 2026-12-08. OpenAI now says "plugins" for "apps". Recheck the portal before submitting.
