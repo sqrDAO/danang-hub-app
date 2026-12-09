@@ -301,8 +301,9 @@ const AdminMembers = () => {
   const deleteMutation = useMutation({
     mutationFn: deleteMember,
     onSuccess: () => {
-      // Their bookings now read "Deleted account" (#395).
-      invalidate('members', 'bookings', 'memberStats')
+      // Their bookings now read "Deleted account" (#395), and their unpublished
+      // events and registrations are gone from admin Events and the Dashboard.
+      invalidate('members', 'bookings', 'memberStats', 'events', 'pendingEvents')
     },
     onError: (error) => {
       console.error('Failed to delete member:', error)

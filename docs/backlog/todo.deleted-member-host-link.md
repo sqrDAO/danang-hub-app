@@ -8,7 +8,7 @@ After an admin deletes a member, their published events keep the host's name (pr
 - `src/pages/member/events/useMemberEventInteractions.js` (edited) — `not-found` from `getEventOrganizer` marks the organizer as gone and shows an info toast; `hostLinkFor(event)` gives the host click handler or nothing
 - `src/pages/member/Events.jsx`, `src/pages/member/events/UpcomingEventsSection.jsx`, `src/pages/member/events/PastEventsSection.jsx` (edited) — pass `hostLinkFor(event)` per event
 - `src/pages/admin/Events.jsx` (edited) — no host link when the organizer is missing from the loaded member list
-- `src/pages/admin/Members.jsx` (edited) — delete also invalidates `bookings` and `memberStats`
+- `src/pages/admin/Members.jsx` (edited) — delete also invalidates `bookings`, `memberStats`, `events` and `pendingEvents`
 - `src/locales/en.json`, `src/locales/vi.json` (edited) — `toast.hostAccountDeleted`
 
 ## Acceptance
@@ -19,6 +19,7 @@ After an admin deletes a member, their published events keep the host's name (pr
 - [ ] The host keeps their `organizerDisplayName` as the shown text
 - [ ] Other host lookup failures still show `toast.hostProfileFailed`
 - [ ] After deleting a member in admin Members, admin Bookings shows "Deleted account" for their bookings without a reload
+- [ ] After deleting a member, admin Events and the Dashboard drop their unpublished events and update registrant counts without a reload
 - [ ] NOT: no change to `functions/` or `firestore.rules` (marking events at deletion belongs to #362)
 
 ## Verify
