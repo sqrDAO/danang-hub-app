@@ -222,7 +222,9 @@ desk. Picking the partner's desk also sets `amenities.reservedForPartnerId`, whi
   attached member it books the partner's desk for each open working day 28 days ahead
   (`PARTNER_DESK_DAYS_AHEAD`; 09:00–18:00 hub time, Hub closures skipped), written
   `approved` with no approval notice. A day is skipped when the member already holds a desk
-  that day or the desk is full.
+  that day or the desk is full: at some moment of 09:00–18:00 every seat is taken (peak
+  occupancy, `seatsTaken` in `functions/availabilityDecision.js`, as the conflict check
+  counts), so a morning and an afternoon booking share one seat.
 - **Server-owned documents.** Days use ids `pd_<uid>_<amenityId>_<YYYYMMDD>`,
   `planType: 'partner-desk'` and `planGroupId: 'partner_<uid>'`. Rules refuse a member
   creating any of those, so only the sync writes them.

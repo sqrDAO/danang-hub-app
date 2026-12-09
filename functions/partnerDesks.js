@@ -6,6 +6,7 @@
 // every working day PARTNER_DESK_DAYS_AHEAD days out. The hourly scheduler
 // calls planPartnerDeskSync and applies the result.
 
+const {deskCapacity, seatsTaken} = require("./availabilityDecision");
 const {getHubClosure, HUB_UTC_OFFSET_HOURS} = require("./hubClosures");
 const {holdsSeat, toMs} = require("./renewals");
 
@@ -162,18 +163,6 @@ function isReactivatable(booking) {
 }
 
 /**
- * Seats on a desk, read exactly as computeBookingAvailability reads them
- * (index.js uses this too), so the sync and the conflict check agree.
- * @param {Object} amenity Amenity data
- * @return {number}
- */
-function deskCapacity(amenity) {
-  const raw = amenity && typeof amenity.capacity === "number" ?
-    amenity.capacity : 1;
-  return raw > 0 ? raw : 1;
-}
-
-/**
  * Synced days not yet started whose member no longer holds that desk. A day
  * already under way is left alone rather than pulled mid-session.
  * @param {Array<Object>} syncedDays Bookings the sync owns
@@ -200,12 +189,13 @@ function bookingsToCancel(syncedDays, entitled, nowMs) {
  * @param {Object} ctx
  * @param {Object} ctx.existing This day's synced booking, if any
  * @param {Array<Object>} ctx.sameDay Active bookings overlapping the day
+ * @param {{start: Date, end: Date}} ctx.day Desk window
  * @param {Object} ctx.desk {amenityId, capacity}
  * @param {string} ctx.uid Member uid
  * @param {Map<string, Object>} ctx.amenities id -> amenity
  * @return {string|null}
  */
-function dayAction({existing, sameDay, desk, uid, amenities}) {
+function dayAction({existing, sameDay, day, desk, uid, amenities}) {
   if (existing && !isOwnSyncedDay(existing, uid, desk.amenityId)) {
     return "blocked";
   }
@@ -215,7 +205,11 @@ function dayAction({existing, sameDay, desk, uid, amenities}) {
   const onADesk = sameDay.some((b) => b.memberId === uid &&
     (amenities.get(b.amenityId) || {}).type === "desk");
   if (onADesk) return null;
-  const taken = sameDay.filter((b) => b.amenityId === desk.amenityId).length;
+  // Seats in use at the desk's busiest moment of the day, not the number of
+  // bookings that day: a morning and an afternoon booking share one seat.
+  const onDesk = sameDay.filter((b) => b.amenityId === desk.amenityId)
+      .map((b) => ({start: toMs(b.startTime), end: toMs(b.endTime)}));
+  const taken = seatsTaken(onDesk, day.start.getTime(), day.end.getTime());
   if (taken >= desk.capacity) return null;
   return existing ? "reactivate" : "create";
 }
@@ -257,7 +251,7 @@ function planPartnerDeskSync({
       const id = partnerDeskBookingId(uid, amenityId, day.dayKey);
       const existing = byId.get(id);
       const action = dayAction({
-        existing, sameDay: overlapping(active, day),
+        existing, sameDay: overlapping(active, day), day,
         desk: {amenityId, capacity}, uid, amenities,
       });
       if (action === "blocked") blocked.push(id);
