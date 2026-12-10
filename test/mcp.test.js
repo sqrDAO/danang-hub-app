@@ -4,10 +4,10 @@ import { createRequire } from 'node:module'
 import { makeStore } from './helpers/mcpStore.js'
 import { REQUIRED_PROFILE_FIELDS } from '../src/utils/profileFields.js'
 const require = createRequire(new URL('../functions/package.json', import.meta.url))
-const { createTokenService, hashToken } = require('./mcpTokens')
-const { createBookingTools, assertComplete, REQUIRED_PROFILE_KEYS } = require('./mcpBookings')
-const { hubDay } = require('./mcpQuota')
-const { createHttpHandler, authFailureLog, toolDefinitions } = require('./mcpServer')
+const { createTokenService, hashToken } = require('../functions/mcpTokens')
+const { createBookingTools, assertComplete, REQUIRED_PROFILE_KEYS } = require('../functions/mcpBookings')
+const { hubDay } = require('../functions/mcpQuota')
+const { createHttpHandler, authFailureLog, toolDefinitions } = require('../functions/mcpServer')
 const { Timestamp } = require('firebase-admin/firestore')
 const { Client } = require('@modelcontextprotocol/sdk/client/index.js')
 const { StreamableHTTPClientTransport } = require('@modelcontextprotocol/sdk/client/streamableHttp.js')

@@ -7,8 +7,8 @@ import { doc, getDoc, setDoc } from 'firebase/firestore'
 const require = createRequire(new URL('../functions/package.json', import.meta.url))
 const { initializeApp, deleteApp } = require('firebase-admin/app')
 const { getFirestore, FieldValue, Timestamp } = require('firebase-admin/firestore')
-const { createAccountDeletion, trackedWriter, nonceIds, bannerPath, DELETED_MEMBER_ID, ACCOUNT_DELETED_REASON } = require('./accountDeletion')
-const { getCancellationNotice } = require('./bookingNotifications')
+const { createAccountDeletion, trackedWriter, nonceIds, bannerPath, DELETED_MEMBER_ID, ACCOUNT_DELETED_REASON } = require('../functions/accountDeletion')
+const { getCancellationNotice } = require('../functions/bookingNotifications')
 
 const emulator = { skip: !process.env.FIRESTORE_EMULATOR_HOST }
 const UID = 'sol_Member111'

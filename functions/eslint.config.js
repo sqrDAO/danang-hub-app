@@ -81,8 +81,6 @@ const googleRules = {
 module.exports = [
   {
     ignores: [
-      "migrate-bookings-hours.js",
-      "migrate-amenities-hours.js",
       // eslint 8 linted only .js; keep the one-off .cjs scripts out of scope.
       "**/*.cjs",
     ],

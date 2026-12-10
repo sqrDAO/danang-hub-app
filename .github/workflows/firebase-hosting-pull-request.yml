@@ -28,6 +28,13 @@ jobs:
         run: npm run lint
         working-directory: functions
 
+      - name: Type-check Functions
+        run: npm run typecheck
+        working-directory: functions
+
+      - name: Dead code (knip, against knip-baseline.txt)
+        run: npm run knip
+
       # No VITE_* values needed: missing ones build as undefined, and this
       # build is only proof that the app compiles, never served.
       - name: Build

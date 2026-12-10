@@ -49,6 +49,8 @@ Member portal for the Da Nang Blockchain Hub coworking space. React 18 + Vite (p
 - `npm run build` — vite production build (catches import/JSX errors; closest thing to CI)
 - `cd functions && npm run lint` — functions are linted separately (Google style, build-blocking on deploy)
 - `npm test` — node's built-in runner over `test/*.test.js`
+- `npm run knip` — dead-code ratchet against `knip-baseline.txt`; a new unused export/file/dependency fails, and so does a baseline entry that's gone (`npm run knip -- --update` after cleanups)
+- `cd functions && npm run typecheck` — `tsc` over `functions/` files with `// @ts-check`; add the comment to new Functions modules
 - `npm run test:rules` — when `firestore.rules`, `storage.rules` or a rules test changes
 - `npm run test:emulators` — when a booking trigger, `checkBookingConflicts`, account deletion or an emulator test changes
 - No test opens the UI, so the suite proves little about it on its own — still verify behavior in `npm run dev` or `firebase emulators:start`.

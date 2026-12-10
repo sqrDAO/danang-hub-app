@@ -12,7 +12,8 @@
     "test": "node --test $(find test -name '*.test.js' -not -name '._*')",
     "test:rules": "npx --yes firebase-tools@15.25.1 emulators:exec --only firestore,storage --project demo-danang \"node --test --test-concurrency=1 'test/*.rules.test.js'\"",
     "test:emulators": "npx --yes firebase-tools@15.25.1 emulators:exec --only auth,firestore,functions,storage --project demo-danang \"node --test --test-concurrency=1 'test/*.emulator.test.js'\"",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "knip": "node scripts/knip-ratchet.mjs"
   },
   "dependencies": {
     "@solana-mobile/wallet-standard-mobile": "0.7.1",
@@ -38,6 +39,7 @@
     "eslint-plugin-react-refresh": "^0.4.5",
     "fast-check": "^4.11.0",
     "globals": "^17.15.0",
+    "knip": "^6.55.0",
     "vite": "^7.3.8",
     "vite-plugin-pwa": "^1.3.0",
     "workbox-cacheable-response": "7.4.1",

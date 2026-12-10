@@ -1,0 +1,26 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": [
+        "src/main.jsx",
+        "test/**/*.test.js",
+        "scripts/*.mjs",
+        // Kept for planned project linking (docs/knowledge/data-flow.md).
+        "src/services/projects.js"
+      ],
+      "project": ["src/**/*.{js,jsx}", "test/**/*.js", "scripts/**/*.mjs"],
+      // Tests load these from functions/node_modules through createRequire.
+      "ignoreDependencies": ["firebase-admin", "@modelcontextprotocol/sdk", "express"]
+    },
+    "functions": {
+      // index.js spreads these modules' exports as the deployed functions.
+      "entry": ["callables.js", "schedulers.js", "triggers.js", "walletAuth.js", "mcpEndpoints.js", "scripts/*.cjs"],
+      "project": ["**/*.{js,cjs}"],
+      // Used only by the root tests (test/mcp.test.js).
+      "ignoreDependencies": ["express"]
+    }
+  },
+  // The Firebase CLI is installed globally, not as a dependency.
+  "ignoreBinaries": ["firebase"]
+}

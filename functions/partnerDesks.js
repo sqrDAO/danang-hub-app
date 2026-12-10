@@ -1,3 +1,4 @@
+// @ts-check
 // Pure planning for the Partner Desk sync, kept out of index.js so it can be
 // unit-tested without firebase-admin (same split as bookingNotifications.js).
 //

@@ -32,6 +32,13 @@ jobs:
         run: npm run lint
         working-directory: functions
 
+      - name: Type-check Functions
+        run: npm run typecheck
+        working-directory: functions
+
+      - name: Dead code (knip, against knip-baseline.txt)
+        run: npm run knip
+
   # Rules and Functions integration tests against the emulators (rules-tests.yml).
   rules_tests:
     uses: ./.github/workflows/rules-tests.yml

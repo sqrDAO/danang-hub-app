@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * @param {*} value Firestore Timestamp, Date, or date-like value
  * @return {Date|null} A valid Date, or null when the value is not a time

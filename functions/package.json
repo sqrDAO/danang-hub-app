@@ -7,7 +7,8 @@
     "shell": "firebase functions:shell",
     "start": "npm run shell",
     "deploy": "firebase deploy --only functions",
-    "logs": "firebase functions:log"
+    "logs": "firebase functions:log",
+    "typecheck": "tsc -p jsconfig.json"
   },
   "engines": {
     "node": "22"
@@ -29,10 +30,12 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "@types/node": "^22.20.7",
     "eslint": "^9.39.5",
     "eslint-plugin-jsdoc": "^65.7.3",
     "express": "^5.3.0",
-    "globals": "^17.15.0"
+    "globals": "^17.15.0",
+    "typescript": "^5.9.3"
   },
   "private": true
 }
