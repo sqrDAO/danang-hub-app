@@ -25,8 +25,8 @@ Member portal for the Da Nang Blockchain Hub coworking space. React 18 + Vite (p
 
 > Deep reference: `docs/knowledge/data-flow.md` traces auth → booking lifecycle → event lifecycle → Cloud Functions wiring → security rules. The bullets below are the load-bearing invariants; read the doc for the trace.
 
-- **Service layer only.** Never call Firestore/Auth/Storage from components — go through `src/services/*`. Pages own server state via React Query (keys `['collection', optionalId]`, `refetchOnWindowFocus: false`, `retry: 1`).
-- **Region pin, two places.** Functions are pinned to `us-central1` in `functions/index.js` (`REGION`) **and** `src/services/firebase.js` (`getFunctions(app, 'us-central1')`). They must move together — an asia-southeast1 attempt was rolled back over an IAM gap.
+- **Service layer only.** Firebase calls live in `src/services/*`; lint (`no-restricted-imports`) rejects `firebase/*` imports elsewhere in `src/`, except `firebase/auth` in `AuthContext.jsx`. Pages own server state via React Query (keys `['collection', optionalId]`, `refetchOnWindowFocus: false`, `retry: 1`).
+- **Region pin.** Functions run in `us-central1` (`REGION` in `functions/index.js`); `test/regionPin.test.js` fails unless the client, the MCP URL, the hosting rewrites and the CSP all match it. An asia-southeast1 attempt was rolled back over an IAM gap.
 - **Conflict checking is advisory.** `checkBookingConflicts` is a callable; `firestore.rules` does NOT enforce overlap/hours/capacity, so the callable is the only check. Its client wrapper (`src/services/functions.js`) retries transient errors once, then throws, and every caller fails closed; `invalid-argument` with `details.reason: 'slot-unavailable'` means the amenity refuses that slot (closure/hours/days), a bare `invalid-argument` is a bad request (`src/utils/conflictCheck.js`). Don't assume the DB protects you.
 - **Booking status is rules-enforced for members.** `pending → approved → checked-in → completed | cancelled`. Owners can only set `cancelled` (and delete only while `pending`); all other transitions are admin or scheduler (`autoCheckoutExpiredBookings`, hourly).
 - **Desks are the only shared amenity.** `AMENITY_TYPES_WITH_CAPACITY_CONCURRENCY = ["desk"]` — a request is refused only when the peak number of bookings seated at one instant of it reaches `capacity` (`functions/availabilityDecision.js`, pure and property-tested); every other type is single-occupancy.
@@ -39,7 +39,7 @@ Member portal for the Da Nang Blockchain Hub coworking space. React 18 + Vite (p
 ## Conventions
 
 - All theme colors via CSS custom properties in `src/styles/globals.css`; dark variants under `[data-theme="dark"]`. Glassmorphism (backdrop-filter, translucent backgrounds), `'Outfit'` font, 12px border-radius.
-- User-visible strings go through react-i18next keys (`src/locales/en.json` + `vi.json`) — both locales updated in the same change.
+- User-visible strings go through react-i18next keys (`src/locales/en.json` + `vi.json`) — both locales updated in the same change; `test/locales.test.js` checks key and placeholder parity and that literal `t('a.b')` keys exist.
 - Routes are lazy-loaded in `App.jsx` except `/`; new routes follow the `ProtectedRoute` + `requireAdmin`/`requireProfileComplete` pattern.
 - Firestore writes set `createdAt`/`updatedAt` ISO strings; date fields use `Timestamp.fromDate` at the service boundary and `.toDate()` on read.
 
@@ -55,7 +55,7 @@ Member portal for the Da Nang Blockchain Hub coworking space. React 18 + Vite (p
 
 ### Clean-code caps (`eslint.config.js`, scoped to `src/**`)
 
-`complexity` ≤ 10, `max-statements` ≤ 30, `max-params` ≤ 5, `max-depth` ≤ 4, `max-nested-callbacks` ≤ 4 — all **`error`**, and the `lint` script runs `--max-warnings 0`, so any violation or new warning fails the build. Keep functions under the caps by extracting helpers/subcomponents; never add `eslint-disable` for these rules.
+`complexity` ≤ 10, `max-statements` ≤ 30, `max-params` ≤ 5, `max-depth` ≤ 4, `max-nested-callbacks` ≤ 4 — all **`error`**, and the `lint` script runs `--max-warnings 0`, so any violation or new warning fails the build. Keep functions under the caps by extracting helpers/subcomponents; lint rejects `eslint-disable` for these rules.
 
 `eslint-suppressions.json` records the `complexity` violations that eslint 9's stricter counting (`?.`, `??` and default values count as branches) surfaced in existing code. Never add to it. When you fix one, run `npx eslint . --prune-suppressions` (lint fails until you do), so the count only goes down.
 

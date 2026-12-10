@@ -3,6 +3,7 @@ import {
   doc,
   getDocs,
   getDoc,
+  setDoc,
   updateDoc,
   deleteDoc,
   serverTimestamp
@@ -40,6 +41,19 @@ export const getMember = async (uid) => {
   }
   return null
 }
+
+// Raw profile access for AuthContext (never runs in local-dev mode): the doc's
+// data without an id, or null when the profile does not exist yet.
+export const readMemberProfile = async (uid) => {
+  const snapshot = await getDoc(doc(db, MEMBERS_COLLECTION, uid))
+  return snapshot.exists() ? snapshot.data() : null
+}
+
+export const createMemberProfile = (uid, profile) =>
+  setDoc(doc(db, MEMBERS_COLLECTION, uid), profile)
+
+export const setMemberWalletAddress = (uid, walletAddress) =>
+  updateDoc(doc(db, MEMBERS_COLLECTION, uid), { walletAddress })
 
 export const updateMember = async (uid, data) => {
   if (LOCAL_DEV_MODE) return updateLocalMember(uid, data)

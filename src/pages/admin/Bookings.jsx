@@ -5,9 +5,8 @@ import { useInvalidateQueries } from '../../hooks/useInvalidateQueries'
 import Layout from '../../components/Layout'
 import { showToast } from '../../utils/toast'
 import { isPendingFor } from '../../utils/mutationTarget'
-import { deleteField } from 'firebase/firestore'
 import { useAuth } from '../../hooks/useAuth'
-import { getBookings, updateBooking } from '../../services/bookings'
+import { clearBookingField, getBookings, updateBooking } from '../../services/bookings'
 import { getMembers } from '../../services/members'
 import { getAmenities } from '../../services/amenities'
 import { appLocale } from '../../utils/appLocale'
@@ -95,7 +94,7 @@ const AdminBookings = () => {
     const reason = newStatus === 'cancelled' ? getCancellationReason(booking) : null
     await updateMutation.mutateAsync({
       id: booking.id,
-      data: { status: newStatus, cancelledReason: reason ?? deleteField() },
+      data: { status: newStatus, cancelledReason: reason ?? clearBookingField() },
     })
   }
 
