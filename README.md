@@ -489,6 +489,7 @@ Admin Members → Delete runs `deleteMemberAccount` (`functions/accountDeletion.
 |---------|-------------|
 | `npm run dev` | Start dev server on port 3000 |
 | `npm run dev:skipauth` | Skip-auth preview with in-memory amenities, bookings, and events (stub admin). Production builds never skip login. |
+| `npm run dev:skipauth:member` | The same preview signed in as a regular member, for member-only UI such as the monthly desk hours on My Bookings. `VITE_SKIP_AUTH_ROLE=member npm run dev:skipauth` does the same. |
 | `npm run build` | Production build |
 | `npm run lint` | ESLint (max-warnings 0) |
 | `npm test` | Node test runner over `test/*.test.js` (Firestore rules tests skip unless the emulator host is configured) |
@@ -503,7 +504,7 @@ Admin Members → Delete runs `deleteMemberAccount` (`functions/accountDeletion.
 | `firebase functions:log` | View real-time function logs |
 | `npm run emulators` | Build and serve the app with local Hosting, Auth, Firestore, Functions and Storage |
 
-Vite loads `.env.local` in every mode. Do not put `VITE_SKIP_AUTH=true` there, or plain `npm run dev` will skip auth too — keep the flag in `.env.skipauth` only.
+Vite loads `.env.local` in every mode. Do not put `VITE_SKIP_AUTH=true` there, or plain `npm run dev` will skip auth too — keep the skip-auth flags (`VITE_SKIP_AUTH`, `VITE_SKIP_AUTH_ROLE`) in `.env.skipauth` and `.env.skipauth-member` only.
 
 ---
 

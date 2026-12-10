@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { AuthContext } from '../hooks/useAuth'
-import { getLocalDevProfile, getLocalDevUser } from '../utils/localDevMode'
+import { getLocalDevProfile, getLocalDevRole, getLocalDevUser } from '../utils/localDevMode'
 
 const asyncNoop = async () => {}
 
@@ -28,7 +28,7 @@ export const LocalDevAuthProvider = ({ children }) => {
   const value = useMemo(() => buildLocalDevAuthValue(), [])
 
   useEffect(() => {
-    console.info('[local-dev] skip-auth on; Firebase login is not used')
+    console.info(`[local-dev] skip-auth on as ${getLocalDevRole()}; Firebase login is not used`)
   }, [])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
