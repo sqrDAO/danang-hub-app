@@ -413,6 +413,22 @@
   gap: var(--spacing-sm);
 }
 
+:where(.login-container) .wallet-signing-in {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-sm);
+  color: var(--text-secondary);
+}
+
+:where(.login-container) .wallet-signing-in .spinner {
+  width: 20px;
+  height: 20px;
+  border-width: 2px;
+  margin: 0;
+}
+
 :where(.login-container) .wallet-buttons .login-button {
   min-height: 40px;
   padding: 0.55rem 0.75rem;
