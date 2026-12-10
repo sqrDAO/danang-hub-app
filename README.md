@@ -492,7 +492,8 @@ Admin Members → Delete runs `deleteMemberAccount` (`functions/accountDeletion.
 | `npm run build` | Production build |
 | `npm run lint` | ESLint (max-warnings 0) |
 | `npm test` | Node test runner over `test/*.test.js` (Firestore rules tests skip unless the emulator host is configured) |
-| `npm run test:rules` | Firestore rules tests against the Firestore emulator (needs Java); also runs in CI on every PR and push to `main` |
+| `npm run test:rules` | Firestore and Storage rules tests against the emulators (needs Java); also runs in CI on every PR and push to `main` |
+| `npm run test:emulators` | Cloud Functions integration tests (desk auto-approval, `checkBookingConflicts`, `deleteMemberAccount`) against the Auth, Firestore, Functions and Storage emulators (needs Java); runs in CI with the rules tests |
 | `npm run preview` | Preview production build |
 | `firebase deploy` | Deploy Firestore rules, Storage rules, Functions, and Hosting |
 | `firebase deploy --only functions` | Deploy Cloud Functions only |
