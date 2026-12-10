@@ -24,6 +24,9 @@ const nextHubMonthStart = (ms) => {
   return Date.UTC(hub.getUTCFullYear(), hub.getUTCMonth() + 1, 1) - OFFSET_MS
 }
 
+// When the current hub month's allowance resets: the 1st of the next month, 00:00 hub time.
+export const hubMonthResetsAt = (now = new Date()) => new Date(nextHubMonthStart(now.getTime()))
+
 const amenityById = (amenities, id) => amenities.find(a => a.id === id)
 
 export const countsTowardLimit = (booking, amenities) => {
