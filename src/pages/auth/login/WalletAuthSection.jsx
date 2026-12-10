@@ -55,6 +55,18 @@ const WalletError = ({ walletError, onDismissError }) => {
   )
 }
 
+// Stands in for the wallet buttons from wallet pick to sign-in, so the page
+// does not look idle while the wallet and the server work (#418).
+const WalletSigningIn = () => {
+  const { t } = useTranslation()
+  return (
+    <div className="wallet-signing-in" role="status">
+      <span className="spinner" aria-hidden="true" />
+      {t('auth.walletSigningIn')}
+    </div>
+  )
+}
+
 // Wallet sign-in. Shown in both modes: a wallet auto-creates its profile on
 // first use, so the same buttons sign in and sign up.
 export const WalletAuthSection = ({
@@ -67,6 +79,7 @@ export const WalletAuthSection = ({
   onSelectEvm,
   onSelectSolana,
   walletError,
+  walletSigningIn,
   onDismissError
 }) => {
   const { t } = useTranslation()
@@ -80,9 +93,9 @@ export const WalletAuthSection = ({
         <span>{t('auth.orContinueWithWallet')}</span>
       </div>
 
-      {walletError ? (
-        <WalletError walletError={walletError} onDismissError={onDismissError} />
-      ) : (
+      {walletError && <WalletError walletError={walletError} onDismissError={onDismissError} />}
+      {!walletError && walletSigningIn && <WalletSigningIn />}
+      {!walletError && !walletSigningIn && (
         <div className="wallet-buttons" ref={walletButtonsRef}>
           <button
             className="btn login-button evm-wallet-button"

@@ -183,6 +183,7 @@
     "ethereum": "Ethereum",
     "solana": "Solana",
     "dismissWalletError": "Đóng và thử lại",
+    "walletSigningIn": "Đang đăng nhập…",
     "orSignInWithEmail": "hoặc đăng nhập bằng email",
     "orSignUpWithEmail": "hoặc đăng ký bằng email",
     "email": "Địa chỉ email",

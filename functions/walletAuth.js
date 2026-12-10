@@ -77,6 +77,11 @@ async function sweepExpiredWalletNonces(uid, now) {
   }
 }
 
+// The client pings both functions with {warmup: true} when a wallet button is
+// tapped, so the cold start overlaps the wallet approvals (#418). Such a call
+// touches nothing and returns nothing.
+const isWarmup = (data) => Boolean(data && data.warmup === true);
+
 const readWalletNonce = (snapshot) => {
   if (!snapshot.exists) return null;
   const {expireAt, ...record} = snapshot.data();
@@ -87,6 +92,7 @@ const readWalletNonce = (snapshot) => {
 // client, and stored under a random id that only this caller learns.
 exports.generateWalletNonce = onCall(
     async (request) => {
+      if (isWarmup(request.data)) return {};
       const {address, chain} = request.data || {};
 
       assertValidWalletInput(address, chain);
@@ -123,6 +129,7 @@ exports.generateWalletNonce = onCall(
 // Verify the signature over the stored message and return a custom token
 exports.verifyWalletSignature = onCall(
     async (request) => {
+      if (isWarmup(request.data)) return {};
       const {nonceId, address, signature, chain} = request.data || {};
 
       if (!nonceId || !address || !signature || !chain) {

@@ -64,7 +64,8 @@ const Login = () => {
     handleSelectSolanaWallet,
     closeWalletPickers,
     walletError,
-    setWalletError
+    setWalletError,
+    walletSigningIn
   } = useWalletLogin({ loading, submitting, setSubmitting, signInWithEVMWallet, signInWithSolana, t })
 
   // Check for signup query parameter on mount
@@ -261,6 +262,7 @@ const Login = () => {
           onSelectEvm={handleSelectWallet}
           onSelectSolana={handleSelectSolanaWallet}
           walletError={walletError}
+          walletSigningIn={walletSigningIn}
           onDismissError={() => setWalletError('')}
         />
 

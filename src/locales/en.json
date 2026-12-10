@@ -183,6 +183,7 @@
     "ethereum": "Ethereum",
     "solana": "Solana",
     "dismissWalletError": "Dismiss and try again",
+    "walletSigningIn": "Signing you in…",
     "orSignInWithEmail": "or sign in with email",
     "orSignUpWithEmail": "or sign up with email",
     "email": "Email Address",
