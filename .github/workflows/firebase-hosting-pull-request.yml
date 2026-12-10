@@ -4,8 +4,10 @@ name: Deploy to Firebase Hosting on PR
 on: pull_request
 
 jobs:
+  # Needs no secrets, so it runs for fork PRs too. This is the job to mark
+  # required on main (with rules_tests): lint, unit tests, build, ratchet.
   checks:
-    name: Lint and unit tests
+    name: Lint, tests and build
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -26,8 +28,25 @@ jobs:
         run: npm run lint
         working-directory: functions
 
+      # No VITE_* values needed: missing ones build as undefined, and this
+      # build is only proof that the app compiles, never served.
+      - name: Build
+        run: npm run build
+
+      # eslint-suppressions.json may only shrink (CLAUDE.md). checkout fetched
+      # one commit, so fetch the base branch's tip to compare against.
+      - name: Check lint suppressions did not grow
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --depth=1 origin "$BASE_REF"
+          git show FETCH_HEAD:eslint-suppressions.json > "$RUNNER_TEMP/base-suppressions.json"
+          node scripts/check-suppressions.mjs "$RUNNER_TEMP/base-suppressions.json" eslint-suppressions.json
+
   # Runs in parallel with checks (no `needs`), so a PR that fails lint still
-  # gets a throwaway preview channel; merge stays gated on both checks.
+  # gets a throwaway preview channel. Skipped for fork PRs (no secrets); the
+  # checks job builds every PR. Merge waits on a check only if branch
+  # protection on main lists it as required.
   build_and_preview:
     if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
