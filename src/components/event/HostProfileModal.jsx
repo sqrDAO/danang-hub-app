@@ -1,6 +1,7 @@
 import MemberEmail from '../MemberEmail'
 import Modal from '../Modal'
 import Avatar from '../Avatar'
+import ProfileLink from '../ProfileLink'
 import { useTranslation } from 'react-i18next'
 import { formatPhone, phoneHref } from '../../utils/phone'
 
@@ -43,9 +44,7 @@ const HostProfessionalSection = ({ member }) => {
         <div className="profile-detail-item">
           <span className="detail-label">{t('profile.linkedIn')}</span>
           <span className="detail-value">
-            <a href={member.linkedIn} target="_blank" rel="noopener noreferrer" className="profile-link">
-              {member.linkedIn}
-            </a>
+            <ProfileLink url={member.linkedIn} />
           </span>
         </div>
       )}
@@ -53,9 +52,7 @@ const HostProfessionalSection = ({ member }) => {
         <div className="profile-detail-item">
           <span className="detail-label">{t('profile.website')}</span>
           <span className="detail-value">
-            <a href={member.website} target="_blank" rel="noopener noreferrer" className="profile-link">
-              {member.website}
-            </a>
+            <ProfileLink url={member.website} />
           </span>
         </div>
       )}

@@ -21,6 +21,18 @@ test('registration waits for a fresh event read before writing', async () => {
   assert.deepEqual(writes, [{ eventId: 'event-1', memberId: 'member-1' }])
 })
 
+test('a declined confirm writes nothing; an accepted one registers', async () => {
+  const confirmRun = (answer, register) => runFreshRegistration({
+    eventId: 'event-1', memberId: 'member-1', loadEvent: async () => availableEvent({ title: 'Meetup' }),
+    register, isActive: () => true, queryClient: new QueryClient(),
+    confirm: event => { assert.equal(event.title, 'Meetup'); return answer }
+  })
+  assert.equal(await confirmRun(false, () => assert.fail('must not write')), 'declined')
+  const writes = []
+  assert.equal(await confirmRun(true, payload => writes.push(payload)), 'registered')
+  assert.equal(writes.length, 1)
+})
+
 test('fresh full event blocks registration with or without an external page', async () => {
   for (const eventLink of ['', 'https://lu.ma/event']) {
     const outcome = await run(async () => availableEvent({ attendees: ['a', 'b'], eventLink }), () => assert.fail('must not write'))

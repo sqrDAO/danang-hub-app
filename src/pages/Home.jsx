@@ -156,6 +156,10 @@ const PreviewSection = ({ id, title, loading, loadingLabel, emptyLabel, items, c
   </section>
 )
 
+// Marks Home's own Register click, so /member/events registers without the
+// confirm a link from outside the app gets.
+const IN_APP_REGISTER = { state: { registerFromApp: true } }
+
 const Home = () => {
   const { t } = useTranslation()
   const { currentUser, isAdmin } = useAuth()
@@ -196,7 +200,7 @@ const Home = () => {
   const handleRegisterEvent = (event) => {
     if (hasEventPage(event)) {
       openEventLink(event.eventLink)
-      if (currentUser && !isEventFull(event)) navigate(`/member/events?action=register&eventId=${event.id}`)
+      if (currentUser && !isEventFull(event)) navigate(`/member/events?action=register&eventId=${event.id}`, IN_APP_REGISTER)
       return
     }
     if (!currentUser) {
@@ -204,7 +208,7 @@ const Home = () => {
       setAuthPromptOpen(true)
       return
     }
-    navigate(`/member/events?action=register&eventId=${event.id}`)
+    navigate(`/member/events?action=register&eventId=${event.id}`, IN_APP_REGISTER)
   }
 
   const handleAuthRedirect = (signup) => {

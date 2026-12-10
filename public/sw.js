@@ -121,9 +121,9 @@ const showHubNotification = ({ title, body, targetUrl, tag }) =>
 const toSameOriginPath = (urlOrPath) => {
   if (typeof urlOrPath !== 'string' || !urlOrPath) return '/'
   try {
-    if (urlOrPath.startsWith('/')) return urlOrPath
     const parsed = new URL(urlOrPath, self.location.origin)
-    // Strip domain (e.g. prod APP_URL on preview host) → keep path only
+    // Always parsed, so `//host/x` can't leave the origin. Strip the domain
+    // (e.g. prod APP_URL on preview host) → keep path only
     return `${parsed.pathname}${parsed.search}${parsed.hash}` || '/'
   } catch {
     return '/'
