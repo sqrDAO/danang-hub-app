@@ -4,18 +4,18 @@ import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { makeStore } from './helpers/mcpStore.js'
 const require = createRequire(new URL('../functions/package.json', import.meta.url))
-const { createOauthHandler, ipLogEntry } = require('./oauth/http')
-const { registerClient } = require('./oauth/register')
-const { authorize } = require('./oauth/authorize')
-const { clientIp } = require('./oauth/clientIp')
-const { LIMITS } = require('./oauth/config')
-const { token, revoke, validateAccessToken } = require('./oauth/token')
-const { createConsentService } = require('./oauth/consent')
-const { redirectMatches, isAllowedRedirect, verifyPkce, s256 } = require('./oauth/util')
-const { isHostedRequest, challenge: wwwAuthenticate } = require('./oauth/resource')
-const { createTokenService } = require('./mcpTokens')
-const { createBookingTools } = require('./mcpBookings')
-const cimd = require('./oauth/cimd')
+const { createOauthHandler, ipLogEntry } = require('../functions/oauth/http')
+const { registerClient } = require('../functions/oauth/register')
+const { authorize } = require('../functions/oauth/authorize')
+const { clientIp } = require('../functions/oauth/clientIp')
+const { LIMITS } = require('../functions/oauth/config')
+const { token, revoke, validateAccessToken } = require('../functions/oauth/token')
+const { createConsentService } = require('../functions/oauth/consent')
+const { redirectMatches, isAllowedRedirect, verifyPkce, s256 } = require('../functions/oauth/util')
+const { isHostedRequest, challenge: wwwAuthenticate } = require('../functions/oauth/resource')
+const { createTokenService } = require('../functions/mcpTokens')
+const { createBookingTools } = require('../functions/mcpBookings')
+const cimd = require('../functions/oauth/cimd')
 
 const ISSUER = 'https://app.danangblockchainhub.com'
 const RESOURCE = `${ISSUER}/mcp`

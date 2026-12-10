@@ -26,6 +26,13 @@ jobs:
         run: npm run lint
         working-directory: functions
 
+      - name: Type-check Functions
+        run: npm run typecheck
+        working-directory: functions
+
+      - name: Dead code (knip, against knip-baseline.txt)
+        run: npm run knip
+
   # Runs in parallel with checks (no `needs`), so a PR that fails lint still
   # gets a throwaway preview channel; merge stays gated on both checks.
   build_and_preview:

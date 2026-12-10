@@ -1,3 +1,4 @@
+// @ts-check
 const {db} = require("./firebaseAdmin");
 const {decideAvailability} = require("./availabilityDecision");
 

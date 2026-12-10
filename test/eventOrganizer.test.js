@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { makeStore } from './helpers/mcpStore.js'
 const require = createRequire(new URL('../functions/package.json', import.meta.url))
-const { getEventOrganizerProfile } = require('./eventOrganizer')
+const { getEventOrganizerProfile } = require('../functions/eventOrganizer')
 const { isMemberEmailVerified } = await import('../src/utils/memberEmail.js')
 
 // Stands in for a Firestore Timestamp, which a callable would send as an object.

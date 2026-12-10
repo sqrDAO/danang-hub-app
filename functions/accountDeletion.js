@@ -1,3 +1,4 @@
+// @ts-check
 const {HttpsError} = require("firebase-functions/v2/https");
 
 // Admin account deletion (#356), matching the sqrdao.com privacy policy:
@@ -265,6 +266,7 @@ const createAccountDeletion = ({db, auth, bucket, FieldValue}) => {
     const writer = trackedWriter(bulk);
     const bookingIds = await anonymizeBookings(writer, uid, now);
     const events = await scrubEvents(writer, uid, now, displayName);
+    /** @type {Record<string, number>} */
     const counts = {bookings: bookingIds.length, ...events.counts};
     const eventIds = events.eventIds;
     counts.adminNotices = await deleteAdminNotices(

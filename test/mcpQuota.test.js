@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 const require = createRequire(new URL('../functions/package.json', import.meta.url))
-const { hubDay, countOpenPending, nextDailyQuota, MCP_DAILY_CREATE_LIMIT } = require('./mcpQuota')
+const { hubDay, countOpenPending, nextDailyQuota, MCP_DAILY_CREATE_LIMIT } = require('../functions/mcpQuota')
 
 test('hubDay uses Asia/Ho_Chi_Minh, not UTC', () => {
   assert.equal(hubDay(Date.parse('2026-11-26T16:59:00Z')), '2026-11-26')

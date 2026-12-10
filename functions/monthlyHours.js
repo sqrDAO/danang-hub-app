@@ -1,3 +1,4 @@
+// @ts-check
 // Pure logic for the 40-hour monthly limit on coworking desk bookings
 // (issue #112), kept out of index.js so it can be unit-tested without
 // firebase-admin. Mirrored for the booking page in src/utils/monthlyHours.js;

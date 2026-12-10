@@ -1,3 +1,4 @@
+// @ts-check
 // Pure checks on whether an amenity takes a slot at all: Hub closures, the
 // amenity's available days and its opening hours. Kept out of index.js so
 // they can be unit-tested without firebase-admin. Shared by the
