@@ -1,4 +1,5 @@
-# Firestore security rules tests, against the Firestore emulator.
+# Firestore and Storage rules tests, then Cloud Functions integration tests,
+# all against the Firebase emulators.
 #
 # `npm test` skips test/*.rules.test.js unless FIRESTORE_EMULATOR_HOST is set,
 # and the deploy workflows never start an emulator, so without this job the
@@ -26,7 +27,8 @@ jobs:
       - name: Setup Node and dependencies
         uses: ./.github/actions/setup-deps
         with:
-          # Keep in step with test:rules in package.json and the emulator cache below.
+          # Keep in step with test:rules and test:emulators in package.json
+          # and the emulator cache below.
           npx-cache: firebase-tools@15.25.1
 
       # The Firestore emulator is a Java program.
@@ -40,7 +42,14 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.cache/firebase/emulators
-          key: firebase-emulators-15.25.1
+          # The suffix names the emulators the jobs download (the Storage rules
+          # runtime joined Firestore), so a new one gets cached.
+          key: firebase-emulators-15.25.1-firestore-storage
 
-      - name: Run Firestore rules tests
+      - name: Run Firestore and Storage rules tests
         run: npm run test:rules
+
+      # Desk auto-approval, checkBookingConflicts and deleteMemberAccount run
+      # for real in the Functions emulator (test/*.emulator.test.js).
+      - name: Run Functions integration tests
+        run: npm run test:emulators

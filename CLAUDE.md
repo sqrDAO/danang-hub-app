@@ -17,8 +17,9 @@ Member portal for the Da Nang Blockchain Hub coworking space. React 18 + Vite (p
 - `npm run emulators` — build and serve the app with local Firebase emulators
 - `firebase functions:log` — live function logs
 - `npm test` — `node --test` over `test/*.test.js` (thin: pure helpers only, no component or Firestore coverage)
-- `npm run test:rules` — Firestore rules tests (`test/*.rules.test.js`) against the emulator; needs Java. Runs in CI (`.github/workflows/rules-tests.yml`)
-- Behavioral verification is still manual: dev server or emulators; for functions, `cd functions && npm run serve`.
+- `npm run test:rules` — Firestore and Storage rules tests (`test/*.rules.test.js`) against the emulators; needs Java. Runs in CI (`.github/workflows/rules-tests.yml`)
+- `npm run test:emulators` — Cloud Functions integration tests (`test/*.emulator.test.js`): the real functions in the Functions emulator with Auth, Firestore and Storage. Covers desk auto-approval, `checkBookingConflicts` and `deleteMemberAccount`; runs in the same CI job. Params for the fake project are in `functions/.env.demo-danang`
+- Other behavior (UI, other functions) is still verified by hand: dev server or emulators; for functions, `cd functions && npm run serve`.
 
 ## Architecture (non-obvious)
 
@@ -48,8 +49,9 @@ Member portal for the Da Nang Blockchain Hub coworking space. React 18 + Vite (p
 - `npm run build` — vite production build (catches import/JSX errors; closest thing to CI)
 - `cd functions && npm run lint` — functions are linted separately (Google style, build-blocking on deploy)
 - `npm test` — node's built-in runner over `test/*.test.js`
-- `npm run test:rules` — when `firestore.rules` or a rules test changes
-- The suite covers pure helpers only, so it proves little on its own — still verify behavior in `npm run dev` or `firebase emulators:start`.
+- `npm run test:rules` — when `firestore.rules`, `storage.rules` or a rules test changes
+- `npm run test:emulators` — when a booking trigger, `checkBookingConflicts`, account deletion or an emulator test changes
+- No test opens the UI, so the suite proves little about it on its own — still verify behavior in `npm run dev` or `firebase emulators:start`.
 
 ### Clean-code caps (`eslint.config.js`, scoped to `src/**`)
 
