@@ -12,7 +12,7 @@ Four CLAUDE.md rules rely on agents remembering them: the service-layer boundary
 - `src/services/bookings.js` (edited) — `clearBookingField` sentinel helper
 - `src/pages/admin/Bookings.jsx` (edited) — use it instead of importing `deleteField`
 - `test/locales.test.js` (new) — key parity (ignoring `_one`), placeholder parity, literal `t('a.b')` keys exist in `en.json`
-- `test/regionPin.test.js` (new) — `REGION` in `functions/index.js` matches `src/services/firebase.js`, `src/services/mcpTokens.js` and every `region` in `firebase.json`
+- `test/regionPin.test.js` (new) — `REGION` in `functions/index.js` matches `src/services/firebase.js`, `src/services/mcpTokens.js`, every `region` in `firebase.json` rewrites and its CSP `connect-src` functions host
 - `CLAUDE.md` (edited) — each rule names its check
 
 ## Acceptance
@@ -21,7 +21,7 @@ Four CLAUDE.md rules rely on agents remembering them: the service-layer boundary
 - [ ] `npm test` fails when `vi.json` lacks a non-`_one` key of `en.json`
 - [ ] `npm test` fails when a key's `{{placeholders}}` differ between locales
 - [ ] `npm test` fails when a literal `t('x.y')` in `src/` names a key missing from `en.json`
-- [ ] `npm test` fails when any of the 4 region sites disagrees with `REGION`
+- [ ] `npm test` fails when any of the 5 region sites disagrees with `REGION`
 - [ ] `AuthContext.jsx` imports nothing from `firebase/firestore`
 - [ ] NOT: changing what AuthContext reads or writes (same docs, same fields)
 - [ ] NOT: rules for the ISO-timestamp convention or lazy routes
