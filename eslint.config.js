@@ -3,6 +3,10 @@ import globals from 'globals'
 import react from 'eslint-plugin-react'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
+import eslintComments from '@eslint-community/eslint-plugin-eslint-comments'
+
+const firebaseImportMessage =
+  'Call Firebase only from src/services/* (CLAUDE.md: service layer only).'
 
 export default [
   // functions/ has its own Google-style config (linted via its predeploy hook);
@@ -45,7 +49,22 @@ export default [
     // Clean-code caps, scoped to app code. Build-blocking: the lint script
     // runs with --max-warnings 0.
     files: ['src/**/*.{js,jsx}'],
+    plugins: { 'eslint-comments': eslintComments },
     rules: {
+      // The caps below may not be switched off inline: split the function.
+      'eslint-comments/no-restricted-disable': [
+        'error',
+        'complexity',
+        'max-statements',
+        'max-params',
+        'max-depth',
+        'max-nested-callbacks',
+      ],
+      // Service layer only: Firestore/Auth/Storage calls live in src/services.
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ group: ['firebase/*'], message: firebaseImportMessage }] },
+      ],
       complexity: ['error', 10], // cyclomatic complexity ≤ 10
       'max-statements': ['error', 30], // statements per function ≤ 30
       'max-params': ['error', 5], // arguments per function ≤ 5
@@ -66,6 +85,25 @@ export default [
             "CallExpression[callee.property.name=/^(invalidateQueries|refetchQueries|removeQueries|resetQueries|cancelQueries)$/]:not([arguments.0.type='ObjectExpression'])",
           message:
             "React Query v5 requires a literal object filter: use { queryKey: [...] }. A positional array, a variable, or no argument at all silently matches ALL queries.",
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/services/**/*.{js,jsx}'],
+    rules: { 'no-restricted-imports': 'off' },
+  },
+  {
+    // AuthContext is the auth wrapper: it may use firebase/auth directly, but
+    // its Firestore reads and writes go through src/services/members.js.
+    files: ['src/contexts/AuthContext.jsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { group: ['firebase/*', '!firebase/auth'], message: firebaseImportMessage },
+          ],
         },
       ],
     },
