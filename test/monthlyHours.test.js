@@ -179,3 +179,11 @@ test('client and server agree on whether a generated booking goes over the limit
       (fromClient === null || (fromClient.month === fromServer.month && Math.abs(fromClient.hoursLeft - fromServer.hoursLeft) < 1e-9))
   }), { numRuns: 500 })
 })
+
+test('hubMonthResetsAt is the 1st of the next hub month at 00:00 hub time', () => {
+  assert.equal(client.hubMonthResetsAt(at('2026-12-10', 19)).toISOString(), '2026-12-31T17:00:00.000Z')
+  // 23:30 on Dec 31, hub time: still December.
+  assert.equal(client.hubMonthResetsAt(new Date('2026-12-31T23:30:00+07:00')).toISOString(), '2026-12-31T17:00:00.000Z')
+  // 00:30 on Jan 1 hub time is 17:30 Dec 31 UTC: already January, so it resets Feb 1.
+  assert.equal(client.hubMonthResetsAt(new Date('2027-01-01T00:30:00+07:00')).toISOString(), '2027-01-31T17:00:00.000Z')
+})

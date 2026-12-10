@@ -621,7 +621,10 @@
     }
   },
   "monthlyHours": {
-    "used": "Giờ bàn tháng này: {{used}} / {{limit}}",
+    "label": "Giờ bàn tháng này",
+    "left": "Còn {{left}} giờ",
+    "usage": "Đã dùng {{used}} / {{limit}} · đặt lại ngày {{reset}}",
+    "bar": "Số giờ bàn đã dùng tháng này",
     "blocked": "Lượt đặt này vượt quá {{limit}} giờ bàn của bạn trong tháng {{month}} — còn {{left}} giờ. Hãy chọn thời gian ngắn hơn."
   },
   "eventCard": {

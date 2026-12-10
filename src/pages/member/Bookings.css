@@ -19,6 +19,51 @@
   text-underline-offset: 2px;
 }
 
+:where(.member-bookings-page) .desk-hours {
+  display: grid;
+  gap: var(--spacing-xs);
+  max-width: 22rem;
+  margin-top: var(--spacing-md);
+  padding: var(--spacing-md);
+  border: 1px solid var(--card-border);
+  border-radius: var(--border-radius);
+  background: var(--glass-bg);
+}
+
+:where(.member-bookings-page) .desk-hours__label {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+:where(.member-bookings-page) .desk-hours__value {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: clamp(1.75rem, 4vw, 2.25rem);
+  line-height: 1.1;
+  color: var(--text-primary);
+}
+
+:where(.member-bookings-page) .desk-hours--none-left .desk-hours__value {
+  color: var(--color-error);
+}
+
+[data-theme="light"] :where(.member-bookings-page) .desk-hours--none-left .desk-hours__value {
+  color: var(--color-error-darker);
+}
+
+:where(.member-bookings-page) .desk-hours__bar {
+  inline-size: 100%;
+  block-size: 0.5rem;
+  margin-block: var(--spacing-xs);
+  accent-color: var(--accent-primary);
+}
+
+:where(.member-bookings-page) .desk-hours__caption {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
 :where(.member-bookings-page) .amenities-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));

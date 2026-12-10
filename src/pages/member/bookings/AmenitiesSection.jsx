@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { CardSkeleton } from '../../../components/LoadingSkeleton'
-import { MONTHLY_DESK_HOURS } from '../../../utils/monthlyHours'
+import { MONTHLY_DESK_HOURS, hubMonthResetsAt } from '../../../utils/monthlyHours'
 
 // onRegisterFixedDesk is omitted for partner members: their desk is automatic.
 const AmenityCard = ({ amenity, t, onBook, onShowPhotos, onRegisterFixedDesk }) => (
@@ -51,13 +52,34 @@ const AmenityCard = ({ amenity, t, onBook, onShowPhotos, onRegisterFixedDesk }) 
   </div>
 )
 
-const DeskHoursUsed = ({ hours, t }) => (
-  hours === null ? null : (
-    <p className="section-description desk-hours-used">
-      {t('monthlyHours.used', { used: Math.round(hours * 10) / 10, limit: MONTHLY_DESK_HOURS })}
-    </p>
+const oneDecimal = (hours) => Math.round(hours * 10) / 10
+
+// The member's monthly desk allowance: hours left first, then a bar of hours used and when it resets.
+// `hours` is null for exempt members (admins), who see nothing.
+const DeskHoursUsed = ({ hours }) => {
+  const { t, i18n } = useTranslation()
+  if (hours === null) return null
+  const used = oneDecimal(hours)
+  const left = oneDecimal(Math.max(0, MONTHLY_DESK_HOURS - hours))
+  const reset = new Intl.DateTimeFormat(i18n.language, {
+    day: 'numeric', month: 'short', timeZone: 'Asia/Ho_Chi_Minh'
+  }).format(hubMonthResetsAt())
+  return (
+    <div className={`desk-hours${left === 0 ? ' desk-hours--none-left' : ''}`}>
+      <p className="desk-hours__label">{t('monthlyHours.label')}</p>
+      <p className="desk-hours__value">{t('monthlyHours.left', { left })}</p>
+      <progress
+        className="desk-hours__bar"
+        max={MONTHLY_DESK_HOURS}
+        value={Math.min(hours, MONTHLY_DESK_HOURS)}
+        aria-label={t('monthlyHours.bar')}
+      />
+      <p className="desk-hours__caption">
+        {t('monthlyHours.usage', { used, limit: MONTHLY_DESK_HOURS, reset })}
+      </p>
+    </div>
   )
-)
+}
 
 const EventHallHint = ({ show, t }) => (
   show ? (
@@ -74,7 +96,7 @@ export const AmenitiesSection = ({ t, amenitiesLoading, availableAmenities, show
       <h2 className="section-title">{t('memberBookings.availableAmenities')}</h2>
       <p className="section-description">{t('memberBookings.availableAmenitiesDesc')}</p>
       <EventHallHint show={showEventHallHint} t={t} />
-      <DeskHoursUsed hours={deskHoursUsed} t={t} />
+      <DeskHoursUsed hours={deskHoursUsed} />
     </div>
     {amenitiesLoading ? (
       <CardSkeleton count={3} />

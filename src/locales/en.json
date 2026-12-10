@@ -623,7 +623,10 @@
     }
   },
   "monthlyHours": {
-    "used": "Desk hours this month: {{used}} of {{limit}}",
+    "label": "Desk hours this month",
+    "left": "{{left}}h left",
+    "usage": "{{used}} of {{limit}} used · resets {{reset}}",
+    "bar": "Desk hours used this month",
     "blocked": "That goes over your {{limit}} desk hours for {{month}} — {{left}}h left. Choose a shorter time."
   },
   "eventCard": {
