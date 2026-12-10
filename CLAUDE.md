@@ -15,6 +15,7 @@ Member portal for the Da Nang Blockchain Hub coworking space. React 18 + Vite (p
 - `npm version minor|patch --no-git-tag-version` — bump the app version in a release PR; the deploy tags `v<version>` (README → Versions & Releases)
 - `firebase deploy --only functions|firestore:rules|storage` — partial deploys
 - `npm run emulators` — build and serve the app with local Firebase emulators
+- `npm run test:e2e` — Playwright booking smoke (`e2e/booking.smoke.spec.js`): the dev server on the Auth, Firestore and Functions emulators; sign in, book a desk, see it approved, cancel a pending booking. Needs Java and `npx playwright install chromium` once. Runs on PRs (`.github/workflows/e2e-smoke.yml`), not as a deploy gate
 - `firebase functions:log` — live function logs
 - `npm test` — `node --test` over `test/*.test.js` (thin: pure helpers only, no component or Firestore coverage)
 - `npm run test:rules` — Firestore rules tests (`test/*.rules.test.js`) against the emulator; needs Java. Runs in CI (`.github/workflows/rules-tests.yml`)
@@ -47,6 +48,7 @@ Member portal for the Da Nang Blockchain Hub coworking space. React 18 + Vite (p
 - `npm run lint` — eslint (warning ratchet, see below)
 - `npm run build` — vite production build (catches import/JSX errors; closest thing to CI)
 - `cd functions && npm run lint` — functions are linted separately (Google style, build-blocking on deploy)
+- `npm run test:e2e` — when the sign-in or member booking UI changes
 - `npm test` — node's built-in runner over `test/*.test.js`
 - `npm run test:rules` — when `firestore.rules` or a rules test changes
 - The suite covers pure helpers only, so it proves little on its own — still verify behavior in `npm run dev` or `firebase emulators:start`.

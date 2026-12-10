@@ -491,6 +491,7 @@ Admin Members → Delete runs `deleteMemberAccount` (`functions/accountDeletion.
 | `npm run dev:skipauth` | Skip-auth preview with in-memory amenities, bookings, and events (stub admin). Production builds never skip login. |
 | `npm run build` | Production build |
 | `npm run lint` | ESLint (max-warnings 0) |
+| `npm run test:e2e` | Playwright booking smoke test against the Auth, Firestore and Functions emulators (needs Java and `npx playwright install chromium`); runs on every PR |
 | `npm test` | Node test runner over `test/*.test.js` (Firestore rules tests skip unless the emulator host is configured) |
 | `npm run test:rules` | Firestore rules tests against the Firestore emulator (needs Java); also runs in CI on every PR and push to `main` |
 | `npm run preview` | Preview production build |
