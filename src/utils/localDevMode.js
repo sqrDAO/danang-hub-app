@@ -10,6 +10,15 @@ export const isLocalDevMode = () => LOCAL_DEV_MODE
 
 export const LOCAL_DEV_UID = 'local-dev-user'
 
+// Preview role: `member` signs in as a regular member, anything else (or
+// unset) keeps the admin default. Set by `.env.skipauth-member` or
+// `VITE_SKIP_AUTH_ROLE=member npm run dev:skipauth`.
+export const resolveLocalDevRole = (roleFlag) =>
+  roleFlag === 'member' ? 'member' : 'admin'
+
+export const getLocalDevRole = () =>
+  resolveLocalDevRole(import.meta.env?.VITE_SKIP_AUTH_ROLE)
+
 export const getLocalDevProfile = () => ({
   uid: LOCAL_DEV_UID,
   displayName: 'Local Dev',
@@ -17,7 +26,7 @@ export const getLocalDevProfile = () => ({
   photoURL: '',
   company: 'Da Nang Blockchain Hub',
   jobTitle: 'Local Preview',
-  membershipType: 'admin',
+  membershipType: getLocalDevRole(),
   preferences: {
     eventReminders: false,
     pushNotifications: false
