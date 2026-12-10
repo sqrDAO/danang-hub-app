@@ -44,3 +44,7 @@ firebase-debug.log
 firestore-debug.log
 ui-debug.log
 *-firebase-adminsdk-*.json
+
+# Playwright (npm run test:e2e)
+test-results/
+playwright-report/

@@ -1,0 +1,69 @@
+# Booking smoke test in a real browser (e2e/booking.smoke.spec.js): sign in,
+# book a desk, see it auto-approved, cancel a pending booking. The Vite dev
+# server talks to the Auth, Firestore and Functions emulators on the fake
+# demo-danang project, so it needs no secrets and runs for fork PRs too.
+#
+# Pull requests only: a browser test does not gate the deploy on main, which
+# waits on lint, unit, rules and Functions integration tests instead.
+name: Booking smoke test
+
+on:
+  pull_request:
+
+jobs:
+  e2e_smoke:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node and dependencies
+        uses: ./.github/actions/setup-deps
+        with:
+          # Keep in step with test:e2e in package.json and the emulator cache below.
+          npx-cache: e2e-firebase-tools@15.25.1
+
+      # The Firestore emulator is a Java program.
+      - name: Setup Java
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Cache Firebase emulators
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-15.25.1-e2e
+
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        id: browsers
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
+
+      - name: Install Chromium
+        if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+
+      - name: Install Chromium system libraries
+        if: steps.browsers.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+
+      - name: Run booking smoke test
+        run: npm run test:e2e
+
+      - name: Upload trace on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: playwright-traces
+          path: test-results/
+          retention-days: 7

@@ -38,7 +38,7 @@ export default [
     // Node context: vite config reads process.env; the test suite runs under
     // `node --test` and sets process.env.TZ to prove hub-timezone helpers ignore
     // the local zone.
-    files: ['vite.config.js', 'test/**/*.js', 'scripts/**/*.{js,mjs}'],
+    files: ['vite.config.js', 'playwright.config.js', 'test/**/*.js', 'e2e/**/*.js', 'scripts/**/*.{js,mjs}'],
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
   },
   {
