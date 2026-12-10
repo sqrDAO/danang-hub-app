@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useLocation } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { getEvent } from '../../../services/events'
 import { showToast } from '../../../utils/toast'
@@ -22,12 +23,17 @@ const resolveRedirectEvent = (eventId, upcomingEventsData, approvedEvents) => {
 
 // Home already opened the external page synchronously. Bypass both React Query
 // and Firestore's offline cache before recording a redirect registration.
+// A link from outside the app asks first; only Home's in-app navigate() can
+// set `registerFromApp`, so a shared link can't skip the prompt.
 const runRegisterAction = async (eventId, ctx, isActive) => {
   const { currentUser, t, searchParams, setSearchParams } = ctx
   const outcome = await runFreshRegistration({
     eventId, memberId: currentUser.uid, queryClient: ctx.queryClient,
     loadEvent: id => getEvent(id, { source: 'server' }),
     isActive,
+    confirm: ctx.registerFromApp
+      ? undefined
+      : event => window.confirm(t('memberEvents.confirmRegister', { title: event.title })),
     register: payload => ctx.actions.registerMutation.mutate(payload)
   })
   if (!isActive() || outcome === 'registered') return
@@ -42,8 +48,9 @@ const runRegisterAction = async (eventId, ctx, isActive) => {
 
 const useRegisterRedirect = (ctx) => {
   const queryClient = useQueryClient()
+  const registerFromApp = useLocation().state?.registerFromApp === true
   const latest = useRef()
-  latest.current = { ...ctx, queryClient }
+  latest.current = { ...ctx, queryClient, registerFromApp }
   const action = ctx.searchParams.get('action')
   const eventId = ctx.searchParams.get('eventId')
   const uid = ctx.currentUser?.uid

@@ -27,7 +27,9 @@ if (!hasEmulator) {
     })
     await seed('admin-a', { membershipType: 'admin' })
     await seed('member-a', { membershipType: 'member', phone: '' })
-    await seed('legacy-a', { membershipType: 'member', phone: '0905 123 456', gender: 'unknown' })
+    await seed('legacy-a', {
+      membershipType: 'member', phone: '0905 123 456', gender: 'unknown', linkedIn: 'linkedin.com/in/a'
+    })
   })
 
   after(async () => testEnv.cleanup())
@@ -67,6 +69,24 @@ if (!hasEmulator) {
   test('a new profile cannot start with a free-text phone', async () => {
     await assertFails(setDoc(member('new-a'), { membershipType: 'member', phone: 'call me' }))
     await assertSucceeds(setDoc(member('new-b'), { membershipType: 'member', phone: '+6581234567', gender: 'female' }))
+  })
+
+  test('owners save http(s) profile links or clear them', async () => {
+    await assertSucceeds(updateDoc(member('member-a'), {
+      linkedIn: 'https://linkedin.com/in/a', website: 'HTTP://example.com'
+    }))
+    await assertSucceeds(updateDoc(member('member-a'), { linkedIn: '', website: '' }))
+  })
+
+  test('owners cannot save a non-web profile link', async () => {
+    await assertFails(updateDoc(member('member-a'), { linkedIn: 'javascript:alert(1)' }))
+    await assertFails(updateDoc(member('member-a'), { website: '//evil.example' }))
+    await assertFails(updateDoc(member('member-a'), { website: 'https://' }))
+    await assertFails(setDoc(member('new-c'), { membershipType: 'member', website: 'javascript:x' }))
+  })
+
+  test('a legacy non-web link does not block other saves', async () => {
+    await assertSucceeds(updateDoc(member('legacy-a'), { company: 'Hub' }))
   })
 
   test('admins are not held to the owner checks', async () => {

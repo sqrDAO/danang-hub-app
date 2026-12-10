@@ -4,6 +4,7 @@ import { genderLabelKey } from '../../../utils/profileFields'
 import { formatPhone } from '../../../utils/phone'
 import { VerifyEmailLink } from './VerifyEmailLink'
 import { ProfileWalletDetail } from './WalletAddress'
+import ProfileLink from '../../../components/ProfileLink'
 
 const ProfileProfessionalSection = ({ userProfile }) => {
   const { t } = useTranslation()
@@ -22,9 +23,7 @@ const ProfileProfessionalSection = ({ userProfile }) => {
         <span className="detail-label">{t('profile.linkedIn')}</span>
         <span className="detail-value">
           {userProfile.linkedIn ? (
-            <a href={userProfile.linkedIn} target="_blank" rel="noopener noreferrer" className="profile-link">
-              {userProfile.linkedIn}
-            </a>
+            <ProfileLink url={userProfile.linkedIn} />
           ) : '—'}
         </span>
       </div>
@@ -32,9 +31,7 @@ const ProfileProfessionalSection = ({ userProfile }) => {
         <span className="detail-label">{t('profile.website')}</span>
         <span className="detail-value">
           {userProfile.website ? (
-            <a href={userProfile.website} target="_blank" rel="noopener noreferrer" className="profile-link">
-              {userProfile.website}
-            </a>
+            <ProfileLink url={userProfile.website} />
           ) : '—'}
         </span>
       </div>

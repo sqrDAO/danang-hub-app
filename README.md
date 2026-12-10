@@ -22,7 +22,7 @@ Live app: **https://app.danangblockchainhub.com**
 - **Monthly desk-hours limit** — members can book up to 40 hours of ordinary desk time per calendar month (hub time); Fixed/Partner Desk days and admins are exempt. The booking page shows hours used and blocks over-limit bookings, and the server cancels any that slip through
 - **Fixed Desk Renewal** — members renew from 7 days before a plan ends to 7 days after; renewals wait for admin approval (approved or rejected as one plan) and don't hold the desk meanwhile; a reminder goes out 3 days before the end
 - **Partner Desks** — members of a partner organization (e.g. 9AM Games, DiiD) are booked on the partner's desk every working day, four weeks ahead, for as long as they stay attached; they can skip single days
-- **AI Agent Booking** — seven MCP tools (six for booking, one listing upcoming events) at `app.danangblockchainhub.com/mcp`; Claude, ChatGPT and Codex sign in with the member's Hub account (OAuth 2.1, consent page at `/oauth/consent`, Connected apps with Disconnect in Profile), other clients use a personal bearer token; [setup and first deployment](docs/knowledge/mcp-booking.md).
+- **AI Agent Booking** — seven MCP tools (six for booking, one listing upcoming events) at `app.danangblockchainhub.com/mcp`; Claude, ChatGPT and Codex sign in with the member's Hub account (OAuth 2.1, consent page at `/oauth/consent`, Connected apps with Disconnect in Profile), other clients use a personal bearer token; [setup and first deployment](docs/knowledge/mcp-booking.md); ChatGPT directory listing checklist in [chatgpt-app-listing.md](docs/knowledge/chatgpt-app-listing.md).
 - **Conflict Detection** — real-time server-side conflict checking via Cloud Functions
 - **Recurring Bookings** — weekly recurring reservations
 - **Check-in / Check-out** — manual and automatic checkout (hourly Cloud Function)
@@ -494,7 +494,8 @@ Admin Members → Delete runs `deleteMemberAccount` (`functions/accountDeletion.
 | `npm test` | Node test runner over `test/*.test.js` (Firestore rules tests skip unless the emulator host is configured) |
 | `npm run knip` | Dead-code check (unused files, exports, dependencies) with knip; fails on findings not in `knip-baseline.txt`, or on baseline entries that are gone (`npm run knip -- --update` rewrites it after a cleanup) |
 | `cd functions && npm run typecheck` | Type-checks the `functions/` files marked `// @ts-check` (`functions/jsconfig.json`, uses their JSDoc) |
-| `npm run test:rules` | Firestore rules tests against the Firestore emulator (needs Java); also runs in CI on every PR and push to `main` |
+| `npm run test:rules` | Firestore and Storage rules tests against the emulators (needs Java); also runs in CI on every PR and push to `main` |
+| `npm run test:emulators` | Cloud Functions integration tests (desk auto-approval, `checkBookingConflicts`, `deleteMemberAccount`) against the Auth, Firestore, Functions and Storage emulators (needs Java); runs in CI with the rules tests |
 | `npm run preview` | Preview production build |
 | `firebase deploy` | Deploy Firestore rules, Storage rules, Functions, and Hosting |
 | `firebase deploy --only functions` | Deploy Cloud Functions only |

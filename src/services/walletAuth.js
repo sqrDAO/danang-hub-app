@@ -24,6 +24,17 @@ const redeemSignIn = async ({ nonceId, address, signature, chain }) => {
   return signInWithCustomToken(auth, data.token)
 }
 
+/**
+ * Boots both wallet functions while the wallet asks for approval, so the
+ * sign-in does not wait on a cold start (#418). The functions answer a warmup
+ * call at once; a failure here only means the sign-in runs cold.
+ */
+export function warmWalletSignIn() {
+  for (const call of [generateWalletNonce, verifyWalletSignature]) {
+    call({ warmup: true }).catch(() => {})
+  }
+}
+
 const toHex = (bytes) =>
   Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('')
 

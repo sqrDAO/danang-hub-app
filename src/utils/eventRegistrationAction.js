@@ -38,8 +38,9 @@ const registrationOutcome = (event, memberId) => {
 // The caller supplies a server-only read. No cached list participates in this
 // decision. It only picks the message: the updateEventRegistration callable
 // re-checks status, start time and capacity in a transaction, so a seat taken
-// between this read and the write is refused there.
-export const runFreshRegistration = async ({ eventId, memberId, loadEvent, isActive, register, queryClient }) => {
+// between this read and the write is refused there. `confirm(event)`, when
+// given, can still decline once the event is known to be open.
+export const runFreshRegistration = async ({ eventId, memberId, loadEvent, isActive, register, queryClient, confirm }) => {
   let event
   try {
     event = await loadEvent(eventId)
@@ -50,6 +51,7 @@ export const runFreshRegistration = async ({ eventId, memberId, loadEvent, isAct
   refreshCachedEvent(queryClient, eventId, event)
   const outcome = registrationOutcome(event, memberId)
   if (outcome !== 'ready') return outcome
+  if (confirm && !confirm(event)) return 'declined'
   register({ eventId, memberId })
   return 'registered'
 }

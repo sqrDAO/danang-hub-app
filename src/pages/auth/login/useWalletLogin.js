@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { discoverEIP6963Wallets, discoverSolanaWallets, registerMobileWalletAdapter } from '../../../services/walletAuth'
+import { discoverEIP6963Wallets, discoverSolanaWallets, registerMobileWalletAdapter, warmWalletSignIn } from '../../../services/walletAuth'
 import useAnchoredPopover from '../../../hooks/useAnchoredPopover'
 import { hidePopover, showPopover } from '../../../utils/popover'
 import { signInWithWallet } from '../../../utils/walletSignIn'
@@ -47,6 +47,8 @@ export const useWalletLogin = ({ loading, submitting, setSubmitting, signInWithE
   const solana = useWalletPicker(walletButtonsRef)
   // shown in place of the wallet buttons, so it sits where the user clicked
   const [walletError, setWalletError] = useState('')
+  // a wallet sign-in is running: the buttons give way to a status row
+  const [walletSigningIn, setWalletSigningIn] = useState(false)
   useEscapeClearsWalletError(walletError, setWalletError)
   // Android: load the Mobile Wallet Adapter now, not on the Solana tap (#324)
   useEffect(() => { registerMobileWalletAdapter() }, [])
@@ -61,7 +63,10 @@ export const useWalletLogin = ({ loading, submitting, setSubmitting, signInWithE
     await signInWithWallet({
       closePickers: closeWalletPickers,
       connect,
-      setSubmitting,
+      setSubmitting: (busy) => {
+        setSubmitting(busy)
+        setWalletSigningIn(busy)
+      },
       setWalletError,
       errorMessage: (error) => walletErrorMessage(error, t)
     })
@@ -85,6 +90,7 @@ export const useWalletLogin = ({ loading, submitting, setSubmitting, signInWithE
       hidePopover(picker.pickerRef.current)
       return
     }
+    warmWalletSignIn()
     await openWalletChoice({ ...choice, picker, source: event.currentTarget, setWalletError })
   }
 
@@ -110,7 +116,8 @@ export const useWalletLogin = ({ loading, submitting, setSubmitting, signInWithE
     handleSelectSolanaWallet,
     closeWalletPickers,
     walletError,
-    setWalletError
+    setWalletError,
+    walletSigningIn
   }
 }
 

@@ -7,10 +7,15 @@ import {
   signInWithEmailAndPassword,
   sendPasswordResetEmail
 } from 'firebase/auth'
-import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore'
-import { auth, db, googleProvider } from '../services/firebase'
+import { auth, googleProvider } from '../services/firebase'
 import { setAuthEmailLanguage } from '../services/emailVerification'
-import { memberEmailWrite, syncMemberEmail } from '../services/members'
+import {
+  createMemberProfile,
+  memberEmailWrite,
+  readMemberProfile,
+  setMemberWalletAddress,
+  syncMemberEmail,
+} from '../services/members'
 import i18n from '../i18n'
 import {
   clearMobileWalletAuthorization,
@@ -40,10 +45,9 @@ export const AuthProvider = ({ children }) => {
 
   // Create or update user profile in Firestore
   const createUserProfile = async (user, extraFields = {}) => {
-    const userRef = doc(db, 'members', user.uid)
-    const userSnap = await getDoc(userRef)
+    const existingProfile = await readMemberProfile(user.uid)
 
-    if (!userSnap.exists()) {
+    if (!existingProfile) {
       const baseProfile = {
         uid: user.uid,
         displayName: user.displayName || '',
@@ -59,7 +63,7 @@ export const AuthProvider = ({ children }) => {
         ...(extraFields.walletAddress && { walletAddress: extraFields.walletAddress }),
       }
       await user.getIdToken(true)
-      await setDoc(userRef, baseProfile)
+      await createMemberProfile(user.uid, baseProfile)
       setUserProfile(baseProfile)
       return baseProfile
     }
@@ -67,13 +71,13 @@ export const AuthProvider = ({ children }) => {
     // Doc already exists — always persist walletAddress if provided
     // (handles race where onAuthStateChanged created the doc before the wallet method ran)
     if (extraFields.walletAddress) {
-      await updateDoc(userRef, { walletAddress: extraFields.walletAddress })
-      const profileData = syncMemberEmail(user, { ...userSnap.data(), walletAddress: extraFields.walletAddress })
+      await setMemberWalletAddress(user.uid, extraFields.walletAddress)
+      const profileData = syncMemberEmail(user, { ...existingProfile, walletAddress: extraFields.walletAddress })
       setUserProfile(profileData)
       return profileData
     }
 
-    const profileData = syncMemberEmail(user, userSnap.data())
+    const profileData = syncMemberEmail(user, existingProfile)
     setUserProfile(profileData)
     return profileData
   }
@@ -170,6 +174,9 @@ export const AuthProvider = ({ children }) => {
       }
       await signOut(auth)
       setUserProfile(null)
+      // Shared devices: drop the service worker's cached Storage images
+      // (profile and event photos). Best effort, never delays the redirect.
+      globalThis.caches?.delete('firebase-storage-cache').catch(() => {})
       // Not awaited, so a slow chunk never delays signing out or the redirect
       // after it. Best effort: the next Android wallet sign-in then asks the
       // wallet again (#352).
@@ -197,10 +204,9 @@ export const AuthProvider = ({ children }) => {
 
   const refreshUserProfile = async () => {
     if (currentUser) {
-      const userRef = doc(db, 'members', currentUser.uid)
-      const userSnap = await getDoc(userRef)
-      if (userSnap.exists()) {
-        setUserProfile(syncMemberEmail(currentUser, userSnap.data()))
+      const profile = await readMemberProfile(currentUser.uid)
+      if (profile) {
+        setUserProfile(syncMemberEmail(currentUser, profile))
       }
     }
   }
@@ -209,10 +215,9 @@ export const AuthProvider = ({ children }) => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
         setCurrentUser(user)
-        const userRef = doc(db, 'members', user.uid)
-        const userSnap = await getDoc(userRef)
-        if (userSnap.exists()) {
-          setUserProfile(syncMemberEmail(user, userSnap.data()))
+        const profile = await readMemberProfile(user.uid)
+        if (profile) {
+          setUserProfile(syncMemberEmail(user, profile))
         } else {
           await createUserProfile(user)
         }

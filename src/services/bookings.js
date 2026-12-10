@@ -6,6 +6,7 @@ import {
   addDoc, 
   updateDoc, 
   deleteDoc,
+  deleteField,
   query,
   where,
   orderBy,
@@ -190,6 +191,9 @@ export const createBooking = async (data) => {
   })
   return docRef.id
 }
+
+// Pass as a field value to updateBooking to remove that field from the doc.
+export const clearBookingField = () => deleteField()
 
 export const updateBooking = async (id, data) => {
   if (LOCAL_DEV_MODE) return updateLocalBooking(id, data)

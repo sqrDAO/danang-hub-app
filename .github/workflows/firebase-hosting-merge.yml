@@ -39,7 +39,7 @@ jobs:
       - name: Dead code (knip, against knip-baseline.txt)
         run: npm run knip
 
-  # Firestore rules tests against the emulator (rules-tests.yml).
+  # Rules and Functions integration tests against the emulators (rules-tests.yml).
   rules_tests:
     uses: ./.github/workflows/rules-tests.yml
     permissions:
