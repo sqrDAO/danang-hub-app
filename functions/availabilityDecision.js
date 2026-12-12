@@ -137,7 +137,6 @@ function decideAvailability({
 }
 
 module.exports = {
-  AMENITY_TYPES_WITH_CAPACITY_CONCURRENCY,
   decideAvailability,
   deskCapacity,
   seatsTaken,

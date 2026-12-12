@@ -133,4 +133,4 @@ const createOauthHandler = (db, {now = () => Date.now(),
     }
   };
 
-module.exports = {createOauthHandler, escapeHtml, ipLogEntry};
+module.exports = {createOauthHandler, ipLogEntry};

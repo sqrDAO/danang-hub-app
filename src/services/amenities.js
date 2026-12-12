@@ -16,7 +16,6 @@ import { AMENITY_RESERVED } from '../utils/deskPlans'
 import {
   createLocalAmenity,
   deleteLocalAmenity,
-  getLocalAmenity,
   listLocalAmenities,
   updateLocalAmenity
 } from './localDevStore'
@@ -31,18 +30,8 @@ export const getAmenities = async () => {
   return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }))
 }
 
-export const getAmenity = async (id) => {
-  if (LOCAL_DEV_MODE) return getLocalAmenity(id)
-  const amenityRef = doc(db, AMENITIES_COLLECTION, id)
-  const snapshot = await getDoc(amenityRef)
-  if (snapshot.exists()) {
-    return { id: snapshot.id, ...snapshot.data() }
-  }
-  return null
-}
-
 // Main event space (e.g. Main Hall) accommodates up to 80 people
-export const EVENT_SPACE_CAPACITY = 80
+const EVENT_SPACE_CAPACITY = 80
 
 // Default capacity by amenity type
 export const DEFAULT_CAPACITY_BY_TYPE = {

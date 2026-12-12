@@ -30,5 +30,4 @@ const challenge = (hosted, discovery = DISCOVERY_ENABLED) =>
     `Bearer resource_metadata="${RESOURCE_METADATA}", scope="${SCOPE}"` :
     "Bearer realm=\"Hub MCP\"";
 
-module.exports = {isHostedRequest, challenge, RESOURCE_METADATA,
-  CANONICAL_HOST};
+module.exports = {isHostedRequest, challenge};

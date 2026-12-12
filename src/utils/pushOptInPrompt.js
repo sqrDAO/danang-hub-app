@@ -56,7 +56,7 @@ export const closePushOptInBanner = ({ countDismiss = false } = {}) => {
   notify()
 }
 
-export const cancelScheduledPushOptIn = () => {
+const cancelScheduledPushOptIn = () => {
   if (pendingTimer == null) return
   clearTimeout(pendingTimer)
   pendingTimer = null

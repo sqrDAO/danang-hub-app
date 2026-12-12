@@ -34,4 +34,4 @@ function usableInterval(booking) {
   return interval && interval.end > interval.start ? interval : null;
 }
 
-module.exports = {bookingInterval, toDateOrNull, usableInterval};
+module.exports = {bookingInterval, usableInterval};

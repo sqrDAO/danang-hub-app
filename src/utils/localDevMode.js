@@ -3,8 +3,6 @@
 export const LOCAL_DEV_MODE = import.meta.env?.DEV === true
   && import.meta.env?.VITE_SKIP_AUTH === 'true'
 
-export const isLocalDevMode = () => LOCAL_DEV_MODE
-
 export const LOCAL_DEV_UID = 'local-dev-user'
 
 // Preview role: `member` signs in as a regular member, anything else (or

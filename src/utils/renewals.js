@@ -7,7 +7,7 @@
  */
 import { addHubDays, getHubDayOfWeek, toDateInputHub } from './timezone.js'
 
-export const RENEW_WINDOW_DAYS = 7
+const RENEW_WINDOW_DAYS = 7
 const DAY_MS = 24 * 60 * 60 * 1000
 const ACTIVE_STATUSES = ['pending', 'approved', 'checked-in']
 

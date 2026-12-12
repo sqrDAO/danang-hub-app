@@ -36,7 +36,7 @@ const BY_DIAL_LENGTH = PHONE_COUNTRIES.toSorted((a, b) => b.dialCode.length - a.
 const countryForDigits = (digits) =>
   BY_DIAL_LENGTH.find((country) => digits.startsWith(country.dialCode)) || null
 
-export const isE164 = (value) => E164.test(String(value || ''))
+const isE164 = (value) => E164.test(String(value || ''))
 
 const withoutTrunkZero = (region, digits) =>
   KEEPS_TRUNK_ZERO.has(region) ? digits : digits.replace(/^0/, '')

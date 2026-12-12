@@ -86,8 +86,6 @@ const getNotificationSubjectId = (eventId, revision, transition) =>
   `${eventId}_${revision}_${transition}`;
 
 module.exports = {
-  EDITABLE_EVENT_FIELDS,
-  MAX_EVENT_CAPACITY,
   getRevision,
   normalizeEditPayload,
   getNotificationSubjectId,

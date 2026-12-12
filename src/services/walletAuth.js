@@ -6,11 +6,6 @@ import { collectSolanaWallets } from '../utils/walletStandard'
 const generateWalletNonce = httpsCallable(functions, 'generateWalletNonce')
 const verifyWalletSignature = httpsCallable(functions, 'verifyWalletSignature')
 
-export function formatAddress(addr) {
-  if (!addr) return ''
-  return addr.slice(0, 6) + '...' + addr.slice(-4)
-}
-
 // The server writes the sign-in message (domain, address, chain, nonce,
 // expiry) and verifies the signature over its own copy: sign data.message
 // exactly as returned and never build or edit the text here.

@@ -19,8 +19,8 @@ const MAX_OCCURRENCES = 999
 const MAX_STEPS = 10000
 const FRIDAY = 5
 
-export const DESK_START_HOUR = 9
-export const DESK_END_HOUR = 18
+const DESK_START_HOUR = 9
+const DESK_END_HOUR = 18
 
 // The nth candidate start. Daily/weekly are exact 24h multiples (the hub has no
 // DST, so the hub wall time holds). Monthly counts from the original start, so

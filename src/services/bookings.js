@@ -113,7 +113,7 @@ export const getCompletedBookingsCount = async () => {
   return snapshot.data().count
 }
 
-export const getBooking = async (id) => {
+const getBooking = async (id) => {
   if (LOCAL_DEV_MODE) return getLocalBooking(id)
   const bookingRef = doc(db, BOOKINGS_COLLECTION, id)
   const snapshot = await getDoc(bookingRef)

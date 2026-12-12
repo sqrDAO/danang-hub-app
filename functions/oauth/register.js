@@ -178,6 +178,5 @@ const registerClient = async (db, body, {ip, now = Date.now()} = {}) => {
 };
 
 module.exports = {
-  registerClient, validateMetadata, unusedCount, cleanName, UNUSED_DOC,
-  UNUSED_LOOPBACK_DOC, unusedCeiling, GRANTS,
+  registerClient, cleanName, unusedCeiling, GRANTS,
 };

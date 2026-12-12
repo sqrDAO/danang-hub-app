@@ -248,7 +248,7 @@ function isValidWalletSignature({chain, message, address}, signature) {
 }
 
 module.exports = {
-  NONCE_TTL_MS, ALLOWED_DOMAINS, CANONICAL_ORIGIN,
+  NONCE_TTL_MS,
   isNonceId, resolveSignInOrigin, walletIdentity, buildWalletMessage,
   parseWalletMessage, createSignInRecord, checkSignInRecord,
   isValidWalletSignature,

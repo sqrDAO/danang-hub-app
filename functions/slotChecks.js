@@ -130,13 +130,8 @@ function slotRefusal(amenity, startTime, endTime) {
 }
 
 module.exports = {
-  AMENITY_TYPES_WITH_BUSINESS_HOURS,
-  BUSINESS_END_HOUR,
-  BUSINESS_START_HOUR,
   HUB_TIMEZONE,
   amenitySlotRefusal,
-  getMinutesSinceMidnight,
-  isOnAvailableDay,
   isWithinAmenityHours,
   slotRefusal,
 };

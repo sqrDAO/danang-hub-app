@@ -8,7 +8,7 @@ const eventTime = (event) => {
   return Number.isNaN(ms) ? Infinity : ms
 }
 
-export const compareEventsNearestFirst = (a, b) => {
+const compareEventsNearestFirst = (a, b) => {
   const left = eventTime(a)
   const right = eventTime(b)
   if (left === right) return 0

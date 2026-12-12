@@ -135,7 +135,5 @@ const clientIp = (req) => {
 };
 
 module.exports = {
-  clientIp, peerIp, isHostingPeer, googleKind, limitKey, networkKey,
-  normalize,
-  HOSTING_PEER_RANGES,
+  clientIp, networkKey,
 };

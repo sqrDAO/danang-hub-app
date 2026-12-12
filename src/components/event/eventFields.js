@@ -16,7 +16,7 @@ export const EVENT_VIEWS = {
 
 // Every event field the card/modal can show (the card has no event link row).
 // `linkCheck` is the unfamiliar-site caution on the event link.
-export const EVENT_FIELDS = [
+const EVENT_FIELDS = [
   'status', 'date', 'hosts', 'organizer', 'attendees',
   'eventLink', 'linkCheck', 'description', 'rejection', 'venue', 'revision'
 ]
@@ -55,7 +55,7 @@ export const hasEventPage = (event) => isWebLink(event?.eventLink)
 
 // Event platforms admins see all the time. A link elsewhere is not blocked:
 // the admin just gets a caution before approving the event or opening it.
-export const KNOWN_EVENT_HOSTS = [
+const KNOWN_EVENT_HOSTS = [
   'lu.ma', 'luma.com', 'meetup.com', 'eventbrite.com', 'zoom.us',
   'meet.google.com', 'forms.gle', 'docs.google.com', 't.me', 'discord.gg',
   'x.com', 'facebook.com', 'youtube.com'

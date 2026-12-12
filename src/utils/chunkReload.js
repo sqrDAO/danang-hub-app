@@ -3,7 +3,7 @@
 // chunk URL in Chrome ("Failed to fetch dynamically imported module: …/assets/
 // HeroCanvas3D-<hash>.js") and Firefox. Safari's message has no URL, so there
 // only the offline check applies.
-export const OPTIONAL_CHUNK_PATTERN = /HeroCanvas3D/
+const OPTIONAL_CHUNK_PATTERN = /HeroCanvas3D/
 
 /**
  * @param {unknown} error the `vite:preloadError` event payload

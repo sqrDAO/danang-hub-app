@@ -3,7 +3,7 @@ import { initReactI18next } from 'react-i18next'
 import en from '../locales/en.json'
 import vi from '../locales/vi.json'
 
-export const LANGUAGE_STORAGE_KEY = 'hub-lang'
+const LANGUAGE_STORAGE_KEY = 'hub-lang'
 
 const FALLBACK_LANGUAGE = 'en'
 const SUPPORTED_LANGUAGES = ['en', 'vi']

@@ -23,7 +23,7 @@ const useToastHost = () => {
   return host.isConnected ? host : document.body
 }
 
-export const ToastContainer = () => {
+const ToastContainer = () => {
   const [toasts, setToasts] = useState([])
   const host = useToastHost()
   const containerRef = useRef(null)

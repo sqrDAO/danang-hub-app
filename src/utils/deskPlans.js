@@ -2,9 +2,9 @@
 // register Fixed Desk plans themselves; a member attached to a partner org
 // (members.partnerId) is instead booked on the org's desk by the hourly
 // Partner Desk sync (functions/partnerDesks.js).
-export const FIXED_DESK = 'fixed-desk'
+const FIXED_DESK = 'fixed-desk'
 export const PARTNER_DESK = 'partner-desk'
-export const DESK_PLAN_TYPES = [FIXED_DESK, PARTNER_DESK]
+const DESK_PLAN_TYPES = [FIXED_DESK, PARTNER_DESK]
 
 export const isDeskPlan = (planType) => DESK_PLAN_TYPES.includes(planType)
 

@@ -269,7 +269,6 @@ function planPartnerDeskSync({
 }
 
 module.exports = {
-  PARTNER_DESK_DAYS_AHEAD,
   PARTNER_DESK_MOVED_REASON,
   PARTNER_REMOVED_REASON,
   STALE_WRITE_CODES,
