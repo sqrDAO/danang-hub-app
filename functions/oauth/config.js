@@ -107,7 +107,7 @@ const authorizationServerMetadata = ({cimd = CIMD_ADVERTISED} = {}) => ({
 
 module.exports = {
   ISSUER, RESOURCE, SCOPE, REQUEST_SCOPES, DISCOVERY_ENABLED,
-  CIMD_ADVERTISED, HOUR, DAY,
+  CIMD_ADVERTISED, HOUR,
   LIFETIME, LIMITS,
   protectedResourceMetadata, authorizationServerMetadata,
 };

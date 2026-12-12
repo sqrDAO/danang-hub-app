@@ -7,7 +7,7 @@ const INACTIVE_STATUSES = ['cancelled', 'rejected']
 const isValidTime = (time) => time != null && !Number.isNaN(new Date(time).getTime())
 export const hasBookingTimes = (booking) => isValidTime(booking.startTime) && isValidTime(booking.endTime)
 
-export const isPassStatus = (status) => ['approved', 'checked-in'].includes(status)
+const isPassStatus = (status) => ['approved', 'checked-in'].includes(status)
 
 // The guard pass is a glance aid, not access control (anyone can fake a
 // screenshot), so the rule stays loose: no endTime check, no server refetch.

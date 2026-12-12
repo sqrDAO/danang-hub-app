@@ -10,7 +10,6 @@ const ACTIVE_STATUSES = ["pending", "approved", "checked-in"];
 const ENDING_SOON_DAYS = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const RENEWAL_REJECTED_REASON = "renewal-rejected";
 const RENEWAL_EXPIRED_REASON = "renewal-expired";
 
 /**
@@ -84,9 +83,7 @@ function plansEndingSoon(bookings, startOfTodayMs, nowMs) {
 }
 
 module.exports = {
-  ENDING_SOON_DAYS,
   RENEWAL_EXPIRED_REASON,
-  RENEWAL_REJECTED_REASON,
   holdsSeat,
   isPendingRenewal,
   plansEndingSoon,

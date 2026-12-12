@@ -19,7 +19,7 @@ import { memberEmailFields, needsMemberEmailSync } from '../utils/memberEmail'
 
 const MEMBERS_COLLECTION = 'members'
 
-export const SUPPORTED_LOCALES = ['en', 'vi']
+const SUPPORTED_LOCALES = ['en', 'vi']
 
 export const getMembers = async () => {
   if (LOCAL_DEV_MODE) return listLocalMembers()

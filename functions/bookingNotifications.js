@@ -94,9 +94,6 @@ function getCancellationNotice(before, after) {
 }
 
 module.exports = {
-  ACTIVE_BOOKING_STATUSES,
-  DESK_PLAN_TYPES,
-  HUB_CLOSURE_REASON_PREFIX,
   deskPlanLabel,
   getCancellationNotice,
   isDeskPlan,

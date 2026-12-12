@@ -58,7 +58,7 @@ export const getBaseSlotStatus = (cell, context) => {
     : 'available'
 }
 
-export const isRangeAvailable = (startMs, endMs, cells) => {
+const isRangeAvailable = (startMs, endMs, cells) => {
   if (endMs <= startMs) return false
 
   const selectedCells = cells.filter(cell =>

@@ -1,10 +1,10 @@
 const MOBILE_PHONE_USER_AGENT = /android.+mobile|iphone|ipod|windows phone/i
 const MOBILE_OR_TABLET_USER_AGENT = /android|iphone|ipod|ipad|windows phone/i
 
-export const isMobilePhoneUserAgent = (userAgent = '') =>
+const isMobilePhoneUserAgent = (userAgent = '') =>
   MOBILE_PHONE_USER_AGENT.test(userAgent)
 
-export const isMobileOrTabletUserAgent = (userAgent = '') =>
+const isMobileOrTabletUserAgent = (userAgent = '') =>
   MOBILE_OR_TABLET_USER_AGENT.test(userAgent)
 
 // iPadOS can identify itself as macOS. Touch points distinguish that case from

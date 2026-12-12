@@ -6,7 +6,7 @@
 // unchanged, and installPopoverFallback adds popovertarget, light dismiss and
 // Esc. globals.css shows and hides fallback popovers from the attribute.
 
-export const FALLBACK_OPEN_ATTR = 'data-popover-open'
+const FALLBACK_OPEN_ATTR = 'data-popover-open'
 
 const hasNativePopover = (el) => typeof el?.showPopover === 'function'
 

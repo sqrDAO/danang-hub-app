@@ -42,5 +42,5 @@ const requireSameBrowser = (request, browserId) => {
 };
 
 module.exports = {
-  BROWSER_COOKIE, readBrowserId, browserCookie, requireSameBrowser,
+  readBrowserId, browserCookie, requireSameBrowser,
 };

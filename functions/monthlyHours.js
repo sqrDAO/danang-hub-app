@@ -186,7 +186,6 @@ module.exports = {
   MONTHLY_HOURS_LIMIT_REASON,
   countsTowardLimit,
   hoursByMonth,
-  hubMonthKey,
   legacyStringWindow,
   monthOverLimit,
   monthWindow,

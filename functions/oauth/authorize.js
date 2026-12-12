@@ -206,5 +206,5 @@ const authorize = async (db, query, {now = Date.now(), cookie,
 };
 
 module.exports = {
-  authorize, loadClient, resolveClient, redirectWith, checkScope,
+  authorize, resolveClient, redirectWith, checkScope,
 };

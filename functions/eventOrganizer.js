@@ -55,4 +55,4 @@ const getEventOrganizerProfile = async (db, uid, eventId) => {
   return profileView(organizer.id, organizer.data());
 };
 
-module.exports = {getEventOrganizerProfile, PROFILE_FIELDS};
+module.exports = {getEventOrganizerProfile};

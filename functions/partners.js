@@ -97,7 +97,6 @@ function matchPartnerForCompany(company, partners) {
 }
 
 module.exports = {
-  PARTNER_ALIASES,
   unusedAliasKeys,
   matchPartnerForCompany,
   normalizePartnerName,

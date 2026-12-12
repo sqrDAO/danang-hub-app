@@ -117,4 +117,4 @@ const createEventTools = (db, memberFor) => ({
   },
 });
 
-module.exports = {createEventTools, eventView, DESCRIPTION_LIMIT};
+module.exports = {createEventTools};

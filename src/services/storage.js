@@ -126,33 +126,6 @@ export const uploadMemberAvatar = async (userId, file) => {
   }
 }
 
-/**
- * Deletes a member avatar from Firebase Storage
- * @param {string} photoUrl - The download URL of the avatar to delete
- * @returns {Promise<void>}
- */
-export const deleteMemberAvatar = async (photoUrl) => {
-  if (!photoUrl) {
-    throw new Error('Photo URL is required')
-  }
-
-  try {
-    const url = new URL(photoUrl)
-    const pathMatch = url.pathname.match(/\/o\/(.+)$/)
-
-    if (!pathMatch) {
-      throw new Error('Invalid photo URL format')
-    }
-
-    const storagePath = decodeURIComponent(pathMatch[1])
-    const storageRef = ref(storage, storagePath)
-    await deleteObject(storageRef)
-  } catch (error) {
-    console.error('Error deleting member avatar:', error)
-    throw new Error(`Failed to delete avatar: ${error.message}`, { cause: error })
-  }
-}
-
 const BANNER_EXTENSIONS = { 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
 const BANNER_FETCH_TIMEOUT_MS = 15000
 
@@ -215,23 +188,4 @@ export const uploadEventBanner = async (file) => {
     console.error('Error uploading event banner:', error)
     throw new Error(`Failed to upload banner: ${error.message}`, { cause: error })
   }
-}
-
-/**
- * Uploads multiple photos for an amenity
- * @param {string} amenityId - The ID of the amenity
- * @param {File[]} files - Array of image files to upload
- * @param {Function} onProgress - Optional progress callback (current: number, total: number) => void
- * @returns {Promise<string[]>} - Array of download URLs
- */
-export const uploadMultipleAmenityPhotos = async (amenityId, files, onProgress) => {
-  const uploadPromises = files.map(async (file, index) => {
-    const url = await uploadAmenityPhoto(amenityId, file)
-    if (onProgress) {
-      onProgress(index + 1, files.length)
-    }
-    return url
-  })
-
-  return Promise.all(uploadPromises)
 }
