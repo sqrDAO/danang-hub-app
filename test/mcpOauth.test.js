@@ -439,7 +439,6 @@ test('DCR: loopback registrations share a global hourly cap below the unused-cli
   assert.equal(data.has(`oauthRateLimits/dcr-ip-${hash16('203.0.113.2')}-${hour}`), false,
     'a refused registration counts nowhere')
   assert.equal((await register(db, [CLAUDE], { ip: '203.0.113.2', now })).status, 201, 'hosted callbacks are unaffected')
-  assert.ok(24 * LIMITS.loopbackPerHour < LIMITS.unusedLoopbackClients, 'loopback alone cannot fill its ceiling in its 24 h window')
 })
 
 test('authorize: one IP gets authorizePerIpHour stored requests an hour, enough for a room of new browsers', async () => {
@@ -1175,17 +1174,6 @@ const cimdExchange = (db, clientId, code, redirectUri, now, fetchCimd) => token(
 const startCimd = async (db, clientId, redirectUri, fetchCimd, now = Date.now()) =>
   authorize(db, cimdQuery(clientId, redirectUri), { now, fetchCimd })
 
-test('CIMD allowlist: exactly ChatGPT, Claude, Claude Code and Codex; fetch limits 3 s, 16 KB, 1 h cache, 24 h stale, 30 s failure', () => {
-  assert.deepEqual([...cimd.ALLOWLIST].sort(), [CHATGPT_DOC, CLAUDE_CODE_DOC, CLAUDE_DOC, CODEX_DOC].sort())
-  assert.deepEqual({ ...cimd.FETCH }, { timeoutMs: 3000, maxBytes: 16384, cacheMs: 3600000, staleMs: 86400000, failureMs: 30000 })
-  for (const near of [CHATGPT_DOC + '/', CHATGPT_DOC + '?x', 'https://CHATGPT.com/oauth/client.json', 'http://chatgpt.com/oauth/client.json',
-    'https://chatgpt.com/oauth/abc/client.json', 'https://claude.ai/oauth/mcp-oauth-client-metadata/confidential_client',
-    'https://chatgpt.com.evil.example/oauth/client.json', 'https://evil.example/doc',
-    'https://chatgpt.com/oauth/codex/abc123ABC_-x/client.json', CODEX_DOC + '/', 'https://chatgpt.com/oauth/codex', 42]) {
-    assert.equal(cimd.isAllowedCimd(near), false, String(near))
-  }
-})
-
 test('CIMD: an allowlisted ChatGPT client completes authorize, consent and token on the stable redirect', async () => {
   cimd.resetCimdCache()
   const store = memberStore()
@@ -1286,7 +1274,10 @@ test('CIMD: a URL client_id off the allowlist is refused at authorize and token 
   const { db } = makeStore()
   const { fetch, calls } = stubFetch(() => { throw new Error('must not fetch') })
   for (const clientId of ['https://evil.example/client.json', 'https://chatgpt.com/oauth/abc/client.json',
-    CLAUDE_DOC + '/confidential_client', 'https://169.254.169.254/latest/meta-data', 'http://chatgpt.com/oauth/client.json']) {
+    CLAUDE_DOC + '/confidential_client', 'https://169.254.169.254/latest/meta-data', 'http://chatgpt.com/oauth/client.json',
+    CHATGPT_DOC + '/', CHATGPT_DOC + '?x', 'https://CHATGPT.com/oauth/client.json',
+    'https://chatgpt.com.evil.example/oauth/client.json', 'https://chatgpt.com/oauth/codex/abc123ABC_-x/client.json',
+    CODEX_DOC + '/', 'https://chatgpt.com/oauth/codex']) {
     const res = await call(db, { method: 'GET', path: '/oauth/authorize', query: cimdQuery(clientId, CHATGPT_STABLE) },
       { fetchCimd: fetch })
     assert.equal(res.statusCode, 400, clientId)

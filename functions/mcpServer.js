@@ -189,5 +189,4 @@ const createHttpHandler = (authenticate, handlers, origins, log = logger) =>
     }
   };
 
-module.exports = {createServer, createHttpHandler, authFailureLog,
-  toolDefinitions, instructions};
+module.exports = {createHttpHandler};

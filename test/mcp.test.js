@@ -5,9 +5,9 @@ import { makeStore } from './helpers/mcpStore.js'
 import { REQUIRED_PROFILE_FIELDS } from '../src/utils/profileFields.js'
 const require = createRequire(new URL('../functions/package.json', import.meta.url))
 const { createTokenService, hashToken } = require('../functions/mcpTokens')
-const { createBookingTools, assertComplete, REQUIRED_PROFILE_KEYS } = require('../functions/mcpBookings')
+const { createBookingTools, REQUIRED_PROFILE_KEYS } = require('../functions/mcpBookings')
 const { hubDay } = require('../functions/mcpQuota')
-const { createHttpHandler, authFailureLog, toolDefinitions } = require('../functions/mcpServer')
+const { createHttpHandler } = require('../functions/mcpServer')
 const { Timestamp } = require('firebase-admin/firestore')
 const { Client } = require('@modelcontextprotocol/sdk/client/index.js')
 const { StreamableHTTPClientTransport } = require('@modelcontextprotocol/sdk/client/streamableHttp.js')
@@ -110,7 +110,8 @@ test('rate reservation is bounded: concurrent requests cannot overspend', async 
   const now = Date.now()
   const f = fixture()
   f.data.set(`mcpTokens/${hash}`, { uid, expiresAt: now + 86400000, window: Math.floor(now / 60000), count: 59 })
-  const service = createTokenService(f.db, auth)
+  let failAuth = null
+  const service = createTokenService(f.db, { getUser: async () => { if (failAuth) throw failAuth; return { disabled: false } } })
   const results = await Promise.allSettled([service.authenticate('Bearer ' + secret), service.authenticate('Bearer ' + secret)])
   assert.equal(results.filter(r => r.status === 'fulfilled').length, 1)
   assert.equal(results.find(r => r.status === 'rejected').reason.code, 'resource-exhausted')
@@ -124,7 +125,8 @@ test('a newer member window stays in effect across tokens; a refused request wri
   f.data.set(`mcpTokens/${other}`, { uid, expiresAt: now + 86400000 })
   const storedWindow = Math.floor(now / 60000) + 1
   f.data.set(`mcpMemberQuotas/${uid}`, { day: 'kept', creates: 3, window: storedWindow, count: 59 })
-  const service = createTokenService(f.db, auth)
+  let failAuth = null
+  const service = createTokenService(f.db, { getUser: async () => { if (failAuth) throw failAuth; return { disabled: false } } })
   await service.authenticate('Bearer ' + secret)
   assert.equal(f.data.get(`mcpMemberQuotas/${uid}`).count, 60)
   assert.equal(f.data.get(`mcpMemberQuotas/${uid}`).window, storedWindow)
@@ -299,10 +301,6 @@ test('cancellation of an own pending booking without an amenityId still works', 
   assert.equal(f.data.get('bookings/target').status, 'cancelled')
 })
 
-test('cancel_booking describes the event-space refusal', () => {
-  assert.match(toolDefinitions.find(d => d[0] === 'cancel_booking')[2], /event-space/)
-})
-
 test('hours left: admins are exempt, members get the 40-hour allowance', async () => {
   const f = fixture()
   const own = await f.handlers.get_my_hours_left(f.principal, { month: '2026-12' })
@@ -320,17 +318,9 @@ test('hours left: a revoked token is refused', async () => {
 
 test('MCP required profile fields match the portal list', () => {
   assert.deepEqual(REQUIRED_PROFILE_KEYS, REQUIRED_PROFILE_FIELDS.map(({ key }) => key))
-  for (const key of REQUIRED_PROFILE_KEYS) {
-    assert.throws(() => assertComplete({ ...member, [key]: '  ' }), /Complete your name/)
-  }
-  assert.doesNotThrow(() => assertComplete(member))
 })
 
-test('schemas reject protected fields, malformed IDs and timezone-less times; past or over-24h slots are refused', async () => {
-  const schema = toolDefinitions.find(d => d[0] === 'create_booking')[3]
-  assert.equal(schema.safeParse({ ...slot(), status: 'approved' }).success, false)
-  assert.equal(schema.safeParse({ ...slot(), amenityId: '../secret' }).success, false)
-  assert.equal(schema.safeParse({ ...slot(), startTime: '2026-12-01T09:00:00' }).success, false)
+test('past or over-24h slots are refused', async () => {
   const f = fixture()
   const past = { amenityId: 'desk', startTime: new Date(Date.now() - 7200000).toISOString(),
     endTime: new Date(Date.now() - 3600000).toISOString() }
@@ -342,7 +332,8 @@ test('schemas reject protected fields, malformed IDs and timezone-less times; pa
 
 test('SDK HTTP client initializes, discovers seven tools, and calls tools with isolated identity', async t => {
   const f = fixture()
-  const service = createTokenService(f.db, auth)
+  let failAuth = null
+  const service = createTokenService(f.db, { getUser: async () => { if (failAuth) throw failAuth; return { disabled: false } } })
   const app = express()
   app.use(express.json({ limit: '16kb' }))
   app.all('/mcp', createHttpHandler(service.authenticate, f.handlers, ['https://trusted.example']))
@@ -379,8 +370,10 @@ test('SDK HTTP client initializes, discovers seven tools, and calls tools with i
   }
   const list = await client.callTool({ name: 'list_amenities', arguments: {} })
   assert.equal(list.structuredContent.items[0].name, 'Desk')
-  const bad = await client.callTool({ name: 'create_booking', arguments: { ...slot(), memberId: 'other' } })
-  assert.equal(bad.isError, true)
+  for (const args of [{ ...slot(), memberId: 'other' }, { ...slot(), amenityId: '../secret' }, { ...slot(), startTime: '2026-12-01T09:00:00' }]) {
+    const bad = await client.callTool({ name: 'create_booking', arguments: args })
+    assert.equal(bad.isError, true)
+  }
   const range = slot()
   delete range.requestId
   const available = await client.callTool({ name: 'check_availability', arguments: range })
@@ -404,7 +397,8 @@ test('SDK HTTP client initializes, discovers seven tools, and calls tools with i
 
 test('authenticate tags each 401 with a reason code', async () => {
   const f = fixture()
-  const service = createTokenService(f.db, auth)
+  let failAuth = null
+  const service = createTokenService(f.db, { getUser: async () => { if (failAuth) throw failAuth; return { disabled: false } } })
   const reason = async (header, svc = service) => {
     const error = await svc.authenticate(header).then(() => null, e => e)
     assert.equal(error.code, 'unauthenticated')
@@ -426,7 +420,8 @@ test('authenticate tags each 401 with a reason code', async () => {
 
 test('a JSON-RPC batch gets 400 before authentication and uses no request', async t => {
   const f = fixture()
-  const service = createTokenService(f.db, auth)
+  let failAuth = null
+  const service = createTokenService(f.db, { getUser: async () => { if (failAuth) throw failAuth; return { disabled: false } } })
   const app = express()
   app.use(express.json({ limit: '16kb' }))
   app.all('/mcp', createHttpHandler(service.authenticate, f.handlers, []))
@@ -445,7 +440,8 @@ test('a JSON-RPC batch gets 400 before authentication and uses no request', asyn
 test('401 logs one structured line with the reason and header shape, never token material', async t => {
   const f = fixture()
   f.data.set(`mcpTokens/${hash}`, { uid, expiresAt: Date.now() - 1 })
-  const service = createTokenService(f.db, auth)
+  let failAuth = null
+  const service = createTokenService(f.db, { getUser: async () => { if (failAuth) throw failAuth; return { disabled: false } } })
   const lines = []
   const app = express()
   app.use(express.json({ limit: '16kb' }))
@@ -474,13 +470,16 @@ test('401 logs one structured line with the reason and header shape, never token
       assert.equal(text.includes(needle), false, 'log leaks token material')
     }
   }
-  const missingUser = authFailureLog({ headers: {} }, { code: 'auth/user-not-found' })
-  assert.equal(missingUser.reason, 'user-not-found')
+  f.data.set(`mcpTokens/${hash}`, { uid, expiresAt: Date.now() + 86400000 })
+  failAuth = Object.assign(new Error('no user'), { code: 'auth/user-not-found' })
+  assert.equal((await post({ Authorization: 'Bearer ' + secret })).status, 401)
+  assert.equal(lines.pop()[0].reason, 'user-not-found')
 })
 
 test('401 advertises resource_metadata and scope only for requests through Hosting', async t => {
   const f = fixture()
-  const service = createTokenService(f.db, auth)
+  let failAuth = null
+  const service = createTokenService(f.db, { getUser: async () => { if (failAuth) throw failAuth; return { disabled: false } } })
   const lines = []
   const app = express()
   app.use(express.json({ limit: '16kb' }))

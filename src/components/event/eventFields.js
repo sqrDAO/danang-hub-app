@@ -137,7 +137,7 @@ const clampCapacity = (rawValue) => {
 }
 
 // Both roles write the venue the same way, so either form reads it back.
-export const getVenuePayload = (formData, linkAmenity) => ({
+const getVenuePayload = (formData, linkAmenity) => ({
   requestedAmenityId: linkAmenity ? formData.get('amenityId') || '' : '',
   amenityNote: linkAmenity ? formData.get('amenityNote') || '' : ''
 })

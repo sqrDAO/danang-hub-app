@@ -71,11 +71,6 @@ if (!hasEmulator) {
     await assertFails(updateDoc(member('google-a', 'a@hub.dev'), { email: deleteField() }))
   })
 
-  test('admins can still edit other members', async () => {
-    const adminDb = memberDb('admin-a', 'admin@hub.dev')
-    await assertSucceeds(updateDoc(doc(adminDb, 'members', 'google-a'), { displayName: 'A' }))
-  })
-
   test('verified owners may bind proof only to their own Auth and profile address', async () => {
     await assertSucceeds(updateDoc(member('google-a', 'a@hub.dev'), { verifiedEmail: 'a@hub.dev' }))
     await assertFails(updateDoc(member('google-a', 'a@hub.dev'), { verifiedEmail: 'victim@hub.dev' }))

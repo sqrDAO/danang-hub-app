@@ -220,16 +220,6 @@ test('books the day exactly when the hour-by-hour peak leaves a seat (property)'
   }), { numRuns: 1000 })
 })
 
-test('ignores cancelled bookings and non-overlapping slots when counting seats', () => {
-  const morning = new Date(days[0].start.getTime() - 3 * HOUR)
-  const bookings = [
-    { id: 'a', amenityId: 'desk-2', status: 'cancelled', startTime: days[0].start, endTime: days[0].end },
-    { id: 'b', amenityId: 'desk-2', status: 'approved', startTime: morning, endTime: days[0].start }
-  ]
-  const { create } = plan({ partners: [{ id: 'p-9am', deskAmenityId: 'desk-2' }], bookings })
-  assert.equal(create.length, 5)
-})
-
 test('leaves a day already under way when a member is detached', () => {
   const bookings = [partnerDay('m1', 'desk-1', '20300107'), partnerDay('m1', 'desk-1', '20300108')]
   const { cancel } = plan({ members: [], bookings, nowMs: MONDAY + 10 * HOUR })

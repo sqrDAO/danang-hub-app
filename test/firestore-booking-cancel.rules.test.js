@@ -87,7 +87,7 @@ if (!hasEmulator) {
   // cancelledReason is the actor signal behind the cancellation notification.
   // An owner able to write it could forge that notice to themselves.
   test('owners cannot write cancelledReason', async () => {
-    await seed('bookings', 'forge-reason', booking())
+    await seed('bookings', 'forge-reason', booking({ status: 'pending' }))
     const memberDb = testEnv.authenticatedContext('member-a').firestore()
 
     await assertFails(updateDoc(

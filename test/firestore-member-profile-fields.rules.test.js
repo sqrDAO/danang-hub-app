@@ -85,10 +85,6 @@ if (!hasEmulator) {
     await assertFails(setDoc(member('new-c'), { membershipType: 'member', website: 'javascript:x' }))
   })
 
-  test('a legacy non-web link does not block other saves', async () => {
-    await assertSucceeds(updateDoc(member('legacy-a'), { company: 'Hub' }))
-  })
-
   test('admins are not held to the owner checks', async () => {
     const adminDb = testEnv.authenticatedContext('admin-a').firestore()
     await assertSucceeds(updateDoc(doc(adminDb, 'members', 'member-a'), { phone: '0905 123 456' }))

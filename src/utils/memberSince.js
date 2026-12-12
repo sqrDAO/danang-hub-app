@@ -4,7 +4,7 @@ import { memberCreatedAtDate } from './memberSort.js'
 const DAY_MS = 1000 * 60 * 60 * 24
 
 // Relative "member for" text from an already-parsed Date.
-export const formatMemberSince = (date, t, now = new Date()) => {
+const formatMemberSince = (date, t, now = new Date()) => {
   const months = Math.floor((now - date) / (DAY_MS * 30))
   if (months < 1) return t('profile.memberSinceRelative.lessThanMonth')
   if (months === 1) return t('profile.memberSinceRelative.oneMonth')

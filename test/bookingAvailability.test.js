@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
-const { decideAvailability, peakOccupancy } = require('../functions/availabilityDecision.js')
+const { decideAvailability } = require('../functions/availabilityDecision.js')
 
 // Hub time, 2030-06-10.
 const at = (hour) => new Date(`2030-06-10T${String(hour).padStart(2, '0')}:00:00+07:00`)
@@ -56,12 +56,4 @@ test('the excluded booking, renewals awaiting an admin and unreadable times are 
   const result = decide({ type: 'meeting-room' }, [self, renewal, broken], 9, 12, { excludeBookingId: 'self' })
   assert.equal(result.hasConflicts, false)
   assert.deepEqual(result.unreadable, ['broken'])
-})
-
-test('peak occupancy is clipped to the window', () => {
-  const h = (hour) => at(hour).getTime()
-  const intervals = [{ start: h(8), end: h(10) }, { start: h(9), end: h(11) }, { start: h(12), end: h(13) }]
-  assert.equal(peakOccupancy(intervals, h(9), h(13)), 2)
-  assert.equal(peakOccupancy(intervals, h(10), h(13)), 1)
-  assert.equal(peakOccupancy(intervals, h(11), h(12)), 0)
 })

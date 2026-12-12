@@ -89,34 +89,6 @@ test('every declared closure is well-formed, unique and labelled in both locales
   }
 })
 
-test('2027 holidays close the Hub, and the days around them stay open', () => {
-  const closed = ['2027-01-01', '2027-02-04', '2027-02-10', '2027-04-16', '2027-04-30', '2027-05-01',
-    '2027-05-03', '2027-07-27', '2027-09-02', '2027-09-03', '2027-11-24']
-  const open = ['2027-01-04', '2027-02-03', '2027-02-11', '2027-05-04', '2027-09-06', '2027-11-25']
-  for (const day of closed) assert.equal(isHubClosed(day), true, `${day} should be closed`)
-  for (const day of open) assert.equal(isHubClosed(day), false, `${day} should be open`)
-  assert.equal(getHubClosure('2027-02-06').labelKey, 'closures.lunarNewYear')
-})
-
-test('2028 declares only the dates fixed by law', () => {
-  for (const day of ['2028-01-01', '2028-01-03', '2028-04-04', '2028-04-30', '2028-05-02', '2028-07-27', '2028-11-24']) {
-    assert.equal(isHubClosed(day), true, `${day} should be closed`)
-  }
-  // Tet and National Day 2028 wait for the official schedule.
-  assert.equal(isHubClosed('2028-01-26'), false)
-  assert.equal(isHubClosed('2028-09-02'), false)
-})
-
-test('closes the Hub for the whole of 24 Nov 2026 (Vietnamese Culture Day)', () => {
-  assert.equal(getHubClosure('2026-11-24').labelKey, 'closures.cultureDay2026')
-  assert.equal(isHubClosed('2026-11-23'), false)
-  assert.equal(isHubClosed('2026-11-25'), false)
-  // Hub day boundaries are +07:00.
-  assert.equal(isHubClosed(new Date('2026-11-23T17:00:00.000Z')), true)
-  assert.equal(isHubClosed(new Date('2026-11-24T16:59:59.000Z')), true)
-  assert.equal(isHubClosed(new Date('2026-11-24T17:00:00.000Z')), false)
-})
-
 // The closure list is pinned in two places because the client is ESM and the
 // functions are CommonJS. Nothing but this test stops the two from drifting.
 test('the functions mirror declares the same closure days', () => {

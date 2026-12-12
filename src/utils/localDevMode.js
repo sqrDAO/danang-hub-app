@@ -1,6 +1,3 @@
-export const resolveLocalDevMode = ({ isDev, skipAuthFlag }) =>
-  isDev === true && skipAuthFlag === 'true'
-
 // Inline so Rollup constant-folds this to false in production and tree-shakes
 // the in-memory store. Optional chaining keeps Node tests (no import.meta.env).
 export const LOCAL_DEV_MODE = import.meta.env?.DEV === true

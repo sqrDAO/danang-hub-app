@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Timestamp } from 'firebase/firestore'
-import { formatMemberSince, formatMemberSinceDetail } from '../src/utils/memberSince.js'
+import { formatMemberSinceDetail } from '../src/utils/memberSince.js'
 
 // Echoes the key and count so assertions read the chosen branch.
 const t = (key, opts) => (opts?.count === undefined ? key : `${key}:${opts.count}`)
@@ -40,9 +40,9 @@ test('a missing or unparseable createdAt shows common.na', () => {
 
 test('relative text picks the right bucket', () => {
   const ago = (days) => new Date(NOW.getTime() - days * 24 * 60 * 60 * 1000)
-  assert.equal(formatMemberSince(ago(10), t, NOW), 'profile.memberSinceRelative.lessThanMonth')
-  assert.equal(formatMemberSince(ago(30), t, NOW), 'profile.memberSinceRelative.oneMonth')
-  assert.equal(formatMemberSince(ago(300), t, NOW), 'profile.memberSinceRelative.months:10')
-  assert.equal(formatMemberSince(ago(400), t, NOW), 'profile.memberSinceRelative.oneYear')
-  assert.equal(formatMemberSince(ago(800), t, NOW), 'profile.memberSinceRelative.years:2')
+  assert.equal(formatMemberSinceDetail(ago(10), t, NOW), '10/01/2027 (profile.memberSinceRelative.lessThanMonth)')
+  assert.equal(formatMemberSinceDetail(ago(30), t, NOW), '21/12/2026 (profile.memberSinceRelative.oneMonth)')
+  assert.equal(formatMemberSinceDetail(ago(300), t, NOW), '26/03/2026 (profile.memberSinceRelative.months:10)')
+  assert.equal(formatMemberSinceDetail(ago(400), t, NOW), '16/12/2025 (profile.memberSinceRelative.oneYear)')
+  assert.equal(formatMemberSinceDetail(ago(800), t, NOW), '11/11/2024 (profile.memberSinceRelative.years:2)')
 })

@@ -5,7 +5,7 @@
 
 // Set by functions/callables.js on the invalid-argument it raises for a closure,
 // a day off or hours outside the amenity's. Malformed input carries no reason.
-export const SLOT_UNAVAILABLE_REASON = 'slot-unavailable'
+const SLOT_UNAVAILABLE_REASON = 'slot-unavailable'
 
 // Codes a second attempt can plausibly fix: the network, a cold start or a
 // server hiccup. Anything else (invalid-argument, permission-denied,
@@ -18,7 +18,7 @@ const TRANSIENT_CODES = new Set([
   'functions/aborted'
 ])
 
-export const isTransientConflictError = (error) => TRANSIENT_CODES.has(error?.code)
+const isTransientConflictError = (error) => TRANSIENT_CODES.has(error?.code)
 
 // True only for the server's deliberate "not this slot" answer. A plain
 // invalid-argument means the client sent a bad request and must not be
