@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { getWhenText, EVENT_VIEWS, getVisibleFields, isWebLink, hasEventPage, getUnfamiliarLinkHost, getEventVenueId, getVenuePayload, getEventFormPayload, getImportedFormValues, readEventTime, getEndTimeValue, isOutsideHallHours, getEventTimeIssues, formatHour, getFormDuration } from '../src/components/event/eventFields.js'
+import { getWhenText, EVENT_VIEWS, getVisibleFields, isWebLink, hasEventPage, getUnfamiliarLinkHost, getEventVenueId, getEventFormPayload, getImportedFormValues, readEventTime, getEndTimeValue, isOutsideHallHours, getEventTimeIssues, formatHour, getFormDuration } from '../src/components/event/eventFields.js'
 
 test('admin view shows every field, restricted ones included', () => {
   const fields = getVisibleFields('admin')
@@ -48,10 +48,13 @@ test('getEventVenueId reads only requestedAmenityId', () => {
   assert.equal(getEventVenueId(null), '')
 })
 
-test('getVenuePayload clears both venue fields when unticked', () => {
-  const form = new Map([['amenityId', 'hall'], ['amenityNote', 'mic']])
-  assert.deepEqual(getVenuePayload(form, true), { requestedAmenityId: 'hall', amenityNote: 'mic' })
-  assert.deepEqual(getVenuePayload(form, false), { requestedAmenityId: '', amenityNote: '' })
+test('getEventFormPayload clears both venue fields when unticked', () => {
+  const form = new Map([['title', 'T'], ['description', 'D'], ['amenityId', 'hall'], ['amenityNote', 'mic']])
+  const date = new Date('2026-11-01T11:00:00.000Z')
+  const linked = getEventFormPayload(form, date, true)
+  assert.deepEqual({ requestedAmenityId: linked.requestedAmenityId, amenityNote: linked.amenityNote }, { requestedAmenityId: 'hall', amenityNote: 'mic' })
+  const unlinked = getEventFormPayload(form, date, false)
+  assert.deepEqual({ requestedAmenityId: unlinked.requestedAmenityId, amenityNote: unlinked.amenityNote }, { requestedAmenityId: '', amenityNote: '' })
 })
 
 test('getEventFormPayload clears optional fields and clamps capacity', () => {

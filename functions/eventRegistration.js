@@ -104,4 +104,4 @@ const decideRegistration = ({action, event, uid, hasProfile, nowMs}) => {
     decideAdd(action, state) : decideRemove(action, state);
 };
 
-module.exports = {REGISTRATION_ACTIONS, decideRegistration};
+module.exports = {decideRegistration};

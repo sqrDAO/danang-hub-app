@@ -237,5 +237,4 @@ const createBookingTools = (db, availability) => {
   };
 };
 
-module.exports = {createBookingTools, assertComplete, assertAmenity,
-  assertCancellation, REQUIRED_PROFILE_KEYS};
+module.exports = {createBookingTools, REQUIRED_PROFILE_KEYS};

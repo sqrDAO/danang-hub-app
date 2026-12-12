@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
-const { REGISTRATION_ACTIONS, decideRegistration } = require('../functions/eventRegistration.js')
+const { decideRegistration } = require('../functions/eventRegistration.js')
 const { isSafeDocIdPart, toIdList } = require('../functions/docIds.js')
 const { getNewlyPromoted } = require('../functions/waitlist.js')
 
@@ -79,8 +79,10 @@ test('leaveWaitlist removes the caller and is a no-op when absent', () => {
   assert.deepEqual(decide('leaveWaitlist', openEvent()), { ok: true, changed: false })
 })
 
+const ACTIONS = ['register', 'unregister', 'joinWaitlist', 'leaveWaitlist']
+
 test('every action is refused unless the event is approved', () => {
-  for (const action of REGISTRATION_ACTIONS) {
+  for (const action of ACTIONS) {
     for (const status of ['pending', 'rejected', undefined]) {
       assert.deepEqual(pick(decide(action, openEvent({ status, attendees: ['me'], waitlist: ['me'] }))),
         refusal('failed-precondition', 'not-approved'))
@@ -92,7 +94,7 @@ test('every action is refused unless the event is approved', () => {
 test('every action is refused once the event has started or has no readable date', () => {
   const dates = [new Date(NOW), new Date(NOW - HOUR), undefined, null, 'not a date',
     { toMillis: () => NOW - 1 }]
-  for (const action of REGISTRATION_ACTIONS) {
+  for (const action of ACTIONS) {
     for (const date of dates) {
       assert.deepEqual(pick(decide(action, openEvent({ date }))),
         refusal('failed-precondition', 'started'))

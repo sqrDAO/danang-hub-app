@@ -4,8 +4,7 @@ import {
   hidePopover,
   installPopoverFallback,
   isPopoverOpen,
-  showPopover,
-  supportsPopover
+  showPopover
 } from '../src/utils/popover.js'
 import { signInWithWallet } from '../src/utils/walletSignIn.js'
 
@@ -158,11 +157,6 @@ test('without the Popover API, the guarded helpers never run :popover-open', () 
   assert.doesNotThrow(() => hidePopover(el))
   assert.equal(isPopoverOpen(el), false)
   assert.doesNotThrow(() => hidePopover(null))
-})
-
-test('supportsPopover follows HTMLElement.prototype.showPopover', () => {
-  assert.equal(withHTMLElement({}, supportsPopover), false)
-  assert.equal(withHTMLElement({ showPopover() {} }, supportsPopover), true)
 })
 
 test('fallback show/hide flips the attribute and fires beforetoggle then toggle', () => {

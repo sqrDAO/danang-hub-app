@@ -359,6 +359,6 @@ const createAccountDeletion = ({db, auth, bucket, FieldValue}) => {
 };
 
 module.exports = {
-  createAccountDeletion, bookingUpdate, trackedWriter, nonceIds, bannerPath,
+  createAccountDeletion, nonceIds, bannerPath,
   DELETED_MEMBER_ID, ACCOUNT_DELETED_REASON,
 };

@@ -10,7 +10,7 @@ export const FALLBACK_OPEN_ATTR = 'data-popover-open'
 
 const hasNativePopover = (el) => typeof el?.showPopover === 'function'
 
-export const supportsPopover = () =>
+const supportsPopover = () =>
   typeof HTMLElement !== 'undefined' && typeof HTMLElement.prototype.showPopover === 'function'
 
 export const isPopoverOpen = (el) => {

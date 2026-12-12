@@ -1,35 +1,39 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  SLOT_UNAVAILABLE_REASON,
   conflictCheckErrorKey,
   isSlotTaken,
   isSlotUnavailableError,
-  isTransientConflictError,
   markConflictCheckError,
   retryTransientOnce,
   seriesErrorKey
 } from '../src/utils/conflictCheck.js'
 
 const fnError = (code, details) => Object.assign(new Error(code), { code: `functions/${code}`, details })
-const slotUnavailable = () => fnError('invalid-argument', { reason: SLOT_UNAVAILABLE_REASON })
+const slotUnavailable = () => fnError('invalid-argument', { reason: 'slot-unavailable' })
 
-test('transient codes are retried, request errors are not', () => {
+test('transient codes are retried, request errors are not', async () => {
   for (const code of ['unavailable', 'deadline-exceeded', 'internal', 'unknown', 'aborted']) {
-    assert.equal(isTransientConflictError(fnError(code)), true, code)
+    let calls = 0
+    await assert.rejects(retryTransientOnce(async () => { calls += 1; throw fnError(code) }, 0))
+    assert.equal(calls, 2, code)
   }
-  for (const code of ['invalid-argument', 'permission-denied', 'unauthenticated', 'not-found', 'failed-precondition']) {
-    assert.equal(isTransientConflictError(fnError(code)), false, code)
+  for (const err of [
+    ...['invalid-argument', 'permission-denied', 'unauthenticated', 'not-found', 'failed-precondition'].map(c => fnError(c)),
+    new Error('Invalid booking conflict response'),
+    undefined
+  ]) {
+    let calls = 0
+    await assert.rejects(retryTransientOnce(async () => { calls += 1; throw err }, 0))
+    assert.equal(calls, 1)
   }
-  assert.equal(isTransientConflictError(new Error('Invalid booking conflict response')), false)
-  assert.equal(isTransientConflictError(undefined), false)
 })
 
 test('only invalid-argument with the slot-unavailable reason is a day off', () => {
   assert.equal(isSlotUnavailableError(slotUnavailable()), true)
   assert.equal(isSlotUnavailableError(fnError('invalid-argument')), false)
   assert.equal(isSlotUnavailableError(fnError('invalid-argument', { reason: 'other' })), false)
-  assert.equal(isSlotUnavailableError(fnError('internal', { reason: SLOT_UNAVAILABLE_REASON })), false)
+  assert.equal(isSlotUnavailableError(fnError('internal', { reason: 'slot-unavailable' })), false)
 })
 
 test('retryTransientOnce retries a transient failure exactly once', async () => {

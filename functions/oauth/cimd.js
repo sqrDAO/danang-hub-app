@@ -235,6 +235,5 @@ const resolveCimdClient = async (url, {now = Date.now(), fetch} = {}) => {
 };
 
 module.exports = {
-  ALLOWLIST, FETCH, isUrlClientId, isAllowedCimd, fetchDocument,
-  validateDocument, resolveCimdClient, resetCimdCache,
+  isUrlClientId, fetchDocument, resolveCimdClient, resetCimdCache,
 };

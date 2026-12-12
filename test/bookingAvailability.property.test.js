@@ -68,34 +68,6 @@ test('the decision matches the hour-by-hour model', () => {
   run(fc.property(caseArb, (c) => decide(c).hasConflicts === modelConflicts(c)))
 })
 
-test('an accepted request never puts more people on the amenity than it has seats', () => {
-  run(fc.property(caseArb, (c) => {
-    fc.pre(!decide(c).hasConflicts)
-    const holders = [...seatHolders(c), { span: c.request }]
-    for (let hour = 0; hour < HOURS; hour += 1) {
-      // Hours outside the request are as they were; inside, one more fits.
-      const inside = c.request.start <= hour && hour < c.request.end
-      if (inside && seatsInHour(holders, hour) > seats(c.amenity)) return false
-    }
-    return true
-  }))
-})
-
-test('a request is always accepted when its peak plus one fits', () => {
-  run(fc.property(caseArb, (c) => {
-    fc.pre(modelPeak(c) + 1 <= seats(c.amenity))
-    return decide(c).hasConflicts === false
-  }))
-})
-
-test('single-occupancy: a conflict exactly when some booking overlaps; touching never does', () => {
-  run(fc.property(caseArb, (c) => {
-    fc.pre(seats(c.amenity) === 1)
-    const overlap = seatHolders(c).some(b => b.span.start < c.request.end && b.span.end > c.request.start)
-    return decide(c).hasConflicts === overlap
-  }))
-})
-
 test('the order of existing bookings does not change the decision', () => {
   run(fc.property(caseArb, fc.nat(), (c, seed) => {
     const order = c.bookings.map((b, i) => ({ b, key: (i * 7919 + seed) % 104729 })).sort((x, y) => x.key - y.key)

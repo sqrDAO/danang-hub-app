@@ -7,7 +7,7 @@ import { doc, getDoc, setDoc } from 'firebase/firestore'
 const require = createRequire(new URL('../functions/package.json', import.meta.url))
 const { initializeApp, deleteApp } = require('firebase-admin/app')
 const { getFirestore, FieldValue, Timestamp } = require('firebase-admin/firestore')
-const { createAccountDeletion, trackedWriter, nonceIds, bannerPath, DELETED_MEMBER_ID, ACCOUNT_DELETED_REASON } = require('../functions/accountDeletion')
+const { createAccountDeletion, nonceIds, bannerPath, DELETED_MEMBER_ID, ACCOUNT_DELETED_REASON } = require('../functions/accountDeletion')
 const { getCancellationNotice } = require('../functions/bookingNotifications')
 
 const emulator = { skip: !process.env.FIRESTORE_EMULATOR_HOST }
@@ -225,14 +225,29 @@ test('a failed write stops the deletion before the profile and Auth user go', em
   })
 })
 
-test('trackedWriter ignores a doc that vanished but records other failures', async () => {
-  const writer = trackedWriter({
-    update: () => Promise.reject(Object.assign(new Error('gone'), { code: 5 })),
-    delete: () => Promise.reject(Object.assign(new Error('down'), { code: 14 })),
+test('a doc that vanished mid-deletion does not stop deleteMemberAccount', emulator, async () => {
+  await withDb('account-deletion-vanished', async (db) => {
+    await seed(db)
+    const { auth, bucket } = fakes()
+    let injected = false
+    const vanishing = new Proxy(db, { get: (target, key) => key === 'bulkWriter'
+      ? () => {
+          const real = target.bulkWriter()
+          return new Proxy(real, { get: (w, k) => k === 'update'
+            ? (...args) => {
+                if (!injected) {
+                  injected = true
+                  return Promise.reject(Object.assign(new Error('gone'), { code: 5 }))
+                }
+                return w.update(...args)
+              }
+            : (typeof w[k] === 'function' ? w[k].bind(w) : w[k]) })
+        }
+      : (typeof target[key] === 'function' ? target[key].bind(target) : target[key]) })
+    const result = await createAccountDeletion({ db: vanishing, auth, bucket, FieldValue }).deleteMemberAccount('admin', UID, NOW)
+    assert.equal(result.deleted, true)
+    assert.equal((await db.doc(`members/${UID}`).get()).exists, false)
   })
-  await writer.update({}, {})
-  await writer.delete({})
-  assert.equal(writer.failures.length, 1)
 })
 
 test('only banners the app uploaded map to a Storage path', () => {
